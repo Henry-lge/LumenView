@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/series", "crates/engine", "crates/pine"]
+
+[workspace.package]
+version = "0.4.1"
+edition = "2024"
+license = "MIT"
+authors = ["Ahaan Shah"]
+repository = "https://github.com/ahaan-shah/opentern"
+rust-version = "1.89"
