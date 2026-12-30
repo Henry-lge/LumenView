@@ -9,7 +9,7 @@ import { venue } from '../practice/venue'
 import { OrderCheck } from '../rules'
 import { t } from '../strings'
 import { planner } from './ask'
-import { waitsElsewhere } from './draft'
+import { chooseLots, waitsElsewhere } from './draft'
 import { sizer } from './follow'
 import { SendOrder, useOrder } from './SendOrder'
 import { NumberField, parse, shown } from './common'
@@ -45,15 +45,11 @@ export function OrderForm({ info, state, onSize }: Props) {
   }
   const chance = side && ratio(side, from, values.sl, values.tp)
 
+  const setLots = (volume: number) => chooseLots(planner, sizer, info.name, info.digits, shown(volume), onSize)
   const choose = (byRisk: boolean) => {
-    onSize(byRisk, size.percent)
     // Without a number from the risk the smallest order is the best to begin with.
-    if (!byRisk && !values.volume) edit({ text: { volume: shown(contract?.volumeMin ?? 0.01) } })
-  }
-  /** Lots that follow the risk would undo it. */
-  const lower = (volume: number) => {
-    if (size.on) onSize(false, size.percent)
-    edit({ text: { volume: shown(volume) } })
+    if (!byRisk && !values.volume) setLots(contract?.volumeMin ?? 0.01)
+    else onSize(byRisk, size.percent)
   }
   const stop = (name: 'sl' | 'tp', label: string) => (
     <NumberField label={label} value={text[name]} onChange={set(name)} invalid={bad(values[name])} placeholder={t.trade.none} onClear={() => edit({ text: { [name]: '' } })} />
@@ -127,7 +123,7 @@ export function OrderForm({ info, state, onSize }: Props) {
           <section>
             <NewsWarning symbol={info.name} />
             {values.sl === null && <p className="warn">{t.trade.noStop}</p>}
-            <SendOrder order={order} label={`${(values.kind === 'market' ? t.trade.confirm : t.trade.placeOrder)[side]}${volumeOk ? ` · ${lots(values.volume!)} ${t.trade.volume}` : ''}`} onLots={lower} />
+            <SendOrder order={order} label={`${(values.kind === 'market' ? t.trade.confirm : t.trade.placeOrder)[side]}${volumeOk ? ` · ${lots(values.volume!)} ${t.trade.volume}` : ''}`} onLots={setLots} />
             <button type="button" className="quiet" disabled={busy} onClick={() => planner.discardOrder()}>{t.plan.drop}</button>
             <p className="hint">{t.trade.estimate}</p>
           </section>

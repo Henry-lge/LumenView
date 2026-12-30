@@ -15,7 +15,7 @@ import { Icon } from '../icons'
 import { pick } from '../lang'
 import { now, useCell } from '../live'
 import { venue } from '../practice/venue'
-import { OrderCheck } from '../rules'
+import { notCompared, OrderCheck } from '../rules'
 import { t } from '../strings'
 import { profit } from '../trading/account'
 import { asking, planner } from '../trading/ask'
@@ -269,6 +269,8 @@ function Ticket({ order, info, from, onLots }: { order: ReturnType<typeof useOrd
   const margin = marginOf(begin, values.volume, contract)
   const line = (label: string, value: ReactNode, title?: string) => <div title={title}><dt>{label}</dt><dd>{value}</dd></div>
   const drop = () => planner.discardOrder()
+  // "Within your limits" would promise too much without a stop loss.
+  const told = check !== null && (check.verdict.problems.length > 0 || notCompared(check.known.profile, check.order))
   return (
     <section ref={box} className="ticket" role="dialog" aria-label={name} tabIndex={-1} style={{ top }} onKeyDown={(e) => {
       if (e.key !== 'Escape') return
@@ -286,8 +288,8 @@ function Ticket({ order, info, from, onLots }: { order: ReturnType<typeof useOrd
       </dl>
       {values.sl === null && <p className="warn">{t.trade.noStop}</p>}
       <NewsWarning symbol={info.name} />
-      {check && check.verdict.problems.length === 0 && <p className="within"><Icon name="shield-check" size={15} />{w.within}</p>}
-      {check && check.verdict.problems.length > 0 && <OrderCheck {...check} />}
+      {check && !told && <p className="within"><Icon name="shield-check" size={15} />{w.within}</p>}
+      {check && told && <OrderCheck {...check} />}
       <div className="send">
         <button type="button" className="quiet" disabled={busy} onClick={drop}>{t.cancel}</button>
         <div><SendOrder order={order} label={w.send(name)} onLots={onLots} /></div>

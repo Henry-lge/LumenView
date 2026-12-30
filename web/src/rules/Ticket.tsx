@@ -15,7 +15,7 @@ import { isGood } from '../trading/send'
 import { rulesApi, type Verdict } from './model'
 import { Sure } from './Form'
 import { type Known, Rows, useRules } from './Status'
-import { checkRows, fitting, left, whole } from './text'
+import { checkRows, fitting, left, notCompared, whole } from './text'
 import { w } from './words'
 
 /** What the program says about the planned order, again whenever it or the account changes. null: nothing to say. */
@@ -55,6 +55,7 @@ export function OrderCheck({ known, verdict, order }: { known: Known; verdict: V
     <section className="rules-check" role="group" aria-label={w.title}>
       <strong>{w.title}</strong>
       <Rows rows={rows} />
+      {notCompared(known.profile, order) && <p className="hint">{w.notCompared}</p>}
     </section>
   )
 }

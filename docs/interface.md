@@ -173,7 +173,10 @@ in every file. Whoever wants other rules writes them in Pine or as a plugin.
 The user sets account rules (`rules/…`) separately for each account, nothing is preset. `Profile`, `Status`,
 `Verdict` and the events in the log are in `crates/prop`, all times are Unix milliseconds in UTC. A
 rule with `null` is not checked. Percentages always refer to `startBalance`. With `lock: true` the program checks
-every new order, also those of the AI (`ruleBroken`, `rulesUnknown`). Changing, cancelling and closing always work, and
+every new order, also those of the AI (`ruleBroken`, `rulesUnknown`). `requireStop: true` lets only orders with a
+stop loss out. The field is missing while it is off. Without it an order without a stop loss passes a loss limit as
+long as something is left after what the open positions and orders can lose: its own loss is not known, and the
+interface says so. Changing, cancelling and closing always work, and
 it never closes anything itself. So a stop loss can be moved further away or removed afterwards, and nobody
 checks that. `approximate: true` means that a part of the past is not known for certain, for
 example because the program was not running. An AI can only read the rules (`get_account_rules`). The rules are in

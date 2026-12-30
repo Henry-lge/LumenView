@@ -78,8 +78,8 @@ export interface OrderDraft extends Common {
   text: Texts
   /** What a template wants to run once the position is there. */
   care: CareIdea | null
-  /** The size of a template, for this draft only. `lots` stood in the form before. null: as the user chose for all. */
-  size: (HowMuch & { from: string; lots: string }) | null
+  /** The size of a template, or without a name (`from`) that of a setup, for this draft only. `lots` stood in the form before. null: as the user chose for all. */
+  size: (HowMuch & { from: string | null; lots: string }) | null
 }
 
 /** Changes of one position or order. They are sent together. */
@@ -223,7 +223,7 @@ export class Planner {
   /** What the form shows for a symbol. The draft of another one stays until this one is edited. */
   orderFor = (symbol: string): OrderDraft => (this.plan.order.symbol === symbol ? this.plan.order : noOrder)
 
-  editOrder(symbol: string, digits: number, part: { side?: Side; kind?: OrderKind; text?: Partial<Texts>; care?: CareIdea | null; size?: HowMuch & { from: string } }) {
+  editOrder(symbol: string, digits: number, part: { side?: Side; kind?: OrderKind; text?: Partial<Texts>; care?: CareIdea | null; size?: HowMuch & { from: string | null } }) {
     if (this.plan.order.phase !== 'open') return
     const old = this.orderFor(symbol)
     const text = { ...old.text, ...part.text }

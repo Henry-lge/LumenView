@@ -156,7 +156,8 @@ export function checkRows(p: Profile, s: Status, v: Verdict, o: OrderRequest, cu
   const add = (name: string, bad: boolean, value: string) => rows.push({ name, value, is: bad ? 'bad' : 'ok' })
   if (has('unknown')) add(w.title, true, w.notNow)
   if (has('noStop')) add('Stop Loss', true, w.notLimited)
-  const all = v.loss === null ? null : v.loss + (v.others ?? 0)
+  // Without a stop loss it can be the others alone that use up what is left.
+  const all = v.loss === null && !v.others ? null : (v.loss ?? 0) + (v.others ?? 0)
   const loss = (name: string, l: LimitStatus | null, bad: boolean) => {
     if (l) add(name, bad, bad && all !== null ? w.needs(left(l.left, currency), whole(all, currency)) : left(l.left, currency))
   }
@@ -172,6 +173,9 @@ export function checkRows(p: Profile, s: Status, v: Verdict, o: OrderRequest, cu
   if (has('weekend')) add(w.weekend, true, w.closed)
   return rows.sort((a, b) => Number(b.is === 'bad') - Number(a.is === 'bad'))
 }
+
+/** Whether an order without a stop loss passes a limit that nobody can compare it with. */
+export const notCompared = (p: Profile, o: OrderRequest) => o.sl == null && (p.daily !== null || p.max !== null)
 
 /** The most lots that keep every rule, or null if fewer lots do not help. */
 export function fitting(p: Profile, s: Status, v: Verdict, o: OrderRequest, c: Contract | null): { lots: number; loss: number } | null {

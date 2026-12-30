@@ -7,7 +7,7 @@ import { w } from './words'
 // What stands in the form, and the rules that it makes. Free of state.
 
 /** Rules that can be turned off keep what was typed. */
-export type Switch = 'daily' | 'max' | 'target' | 'tradingDays' | 'gainDays' | 'bestDay' | 'lots' | 'openTrades' | 'noHedging' | 'news' | 'weekend'
+export type Switch = 'daily' | 'max' | 'target' | 'tradingDays' | 'gainDays' | 'bestDay' | 'lots' | 'openTrades' | 'noHedging' | 'requireStop' | 'news' | 'weekend'
 export type Unit = 'daily' | 'max' | 'target' | 'gain'
 export type Field = 'start' | 'daily' | 'max' | 'target' | 'tradingDays' | 'gain' | 'gainCount' | 'bestDay' | 'lots' | 'openTrades' | 'news' | 'warnAt' | 'early'
 
@@ -40,7 +40,7 @@ const typed = (a: Amount) => (a.percent ? shown(a.value) : typedMoney(a.value))
 export function emptyDraft(balance: number | null, now: number): Draft {
   return {
     name: '', day: dayText(now),
-    on: { daily: false, max: false, target: false, tradingDays: false, gainDays: false, bestDay: false, lots: false, openTrades: false, noHedging: false, news: false, weekend: false },
+    on: { daily: false, max: false, target: false, tradingDays: false, gainDays: false, bestDay: false, lots: false, openTrades: false, noHedging: false, requireStop: false, news: false, weekend: false },
     text: { start: typedMoney(balance), daily: '', max: '', target: '', tradingDays: '', gain: shown(0.5), gainCount: '', bestDay: '', lots: '', openTrades: '', news: '', warnAt: '80', early: '0' },
     percent: { daily: true, max: true, target: true, gain: true },
     base: 'higher', time: '00:00', zone: 'broker', follows: 'nothing', stops: false, lock: true, unlock: 'nextDay', own: [],
@@ -72,7 +72,7 @@ export function draftOf(p: Profile, now: number): Draft {
     ...none, text, percent, name: p.name, day: dayText(p.since),
     on: {
       daily: p.daily !== null, max: p.max !== null, target: p.target !== null, tradingDays: p.tradingDays !== null, gainDays: p.gainDays !== null,
-      bestDay: p.bestDay !== null, lots: p.lots.total !== null, openTrades: p.openTrades !== null, noHedging: p.noHedging, news: p.news !== null, weekend: p.weekend !== null,
+      bestDay: p.bestDay !== null, lots: p.lots.total !== null, openTrades: p.openTrades !== null, noHedging: p.noHedging, requireStop: p.requireStop === true, news: p.news !== null, weekend: p.weekend !== null,
     },
     base: p.daily?.base ?? none.base, time: clockTime(p.reset.minutes), zone: p.reset.zone,
     follows: p.max?.follows ?? none.follows, stops: p.max?.stopsAtStart ?? false,
@@ -149,6 +149,7 @@ export function readDraft(d: Draft, before: Profile | null, now: number, begin: 
       lots: { perOrder: before?.lots.perOrder ?? null, perSymbol: before?.lots.perSymbol ?? null, total: on.lots ? lots : null },
       openTrades: on.openTrades ? openTrades : null,
       noHedging: on.noHedging,
+      ...(on.requireStop && { requireStop: true }),
       news: on.news ? news : null,
       weekend: on.weekend ? (before?.weekend ?? 60) : null,
       own: d.own.map((o) => ({ ...o, name: o.name.trim(), text: o.text.trim() })),

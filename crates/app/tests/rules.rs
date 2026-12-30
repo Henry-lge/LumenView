@@ -106,6 +106,7 @@ impl Setup {
             lots: Lots::default(),
             open_trades: None,
             no_hedging: false,
+            require_stop: false,
             news: None,
             weekend: None,
             own: vec![],
@@ -154,9 +155,12 @@ async fn lots_and_missing_stops() {
     s.filled(order("4", 0.01, None)).await;
     assert_eq!(s.broker.trades().len(), 4);
 
-    // With a limit for losses everything needs a stop loss.
+    // A limit for losses alone asks for no stop loss, only the rule of its own does.
     let daily = Some(Daily { limit: money(50.0), base: Base::Balance });
     s.book.set(&s.a, Profile { daily, ..s.profile().await }).unwrap();
+    s.view("a status", |v| v.status.as_ref().is_some_and(|s| s.daily.is_some())).await;
+    s.filled(order("free", 0.01, None)).await;
+    s.book.set(&s.a, Profile { daily, require_stop: true, ..s.profile().await }).unwrap();
     s.view("a status", |v| v.status.as_ref().is_some_and(|s| s.daily.is_some())).await;
     assert_eq!(s.refused(order("5", 0.01, None)).await, ErrorCode::RuleBroken);
     // 100 pips with 0.1 lots are 100, more than is left.

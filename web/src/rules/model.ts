@@ -29,6 +29,8 @@ export interface Profile {
   lots: { perOrder: number | null; perSymbol: number | null; total: number | null }
   openTrades: number | null
   noHedging: boolean
+  /** Missing: off. */
+  requireStop?: boolean
   news: number | null
   weekend: number | null
   own: Own[]

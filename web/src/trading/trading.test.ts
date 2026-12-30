@@ -778,6 +778,29 @@ test('the size of a template is for one draft, then the choice of the user is ba
   assert.deepEqual(x.kept, [[true, 2]], 'without a template it is for all')
 })
 
+test('the risk of a setup is for its draft only, so that later orders need no stop loss', () => {
+  const x = withTemplate({ on: false, percent: 1 }, { on: false, percent: 1 })
+  x.planner.discardOrder()
+  assert.ok(openDraft(x.planner, { symbol: 'EURUSD', digits: 5, side: 'buy', sl: 1.091 }, true))
+  x.planner.editOrder('EURUSD', 5, { size: { on: true, percent: 1, from: null } })
+  assert.deepEqual(x.now(), [true, 1, '0,1', null])
+  x.planner.discardOrder()
+  x.planner.startOrder('EURUSD', 5, 'buy', 'market')
+  assert.deepEqual([x.now(), x.kept], [[false, 1, '0,03', null], []])
+  assert.equal(problemOf(x.planner.checkOrder()), null)
+})
+
+test('from the risk to lots without a stop loss there is an order that can be sent', () => {
+  const s = setup()
+  const sizer = new Sizer(s.planner, () => 10_000)
+  sizer.choose(true, 5)
+  s.planner.startOrder('EURUSD', 5, 'buy', 'market')
+  assert.equal(problemOf(s.planner.checkOrder()), 'volume')
+  const kept: unknown[] = []
+  chooseLots(s.planner, sizer, 'EURUSD', 5, '0,01', (on, percent) => kept.push([on, percent]))
+  assert.deepEqual([s.planner.orderFor('EURUSD').text.volume, problemOf(s.planner.checkOrder()), kept], ['0,01', null, [[false, 5]]])
+})
+
 test('the size of a template does not go along to another symbol', () => {
   const x = withTemplate({ on: true, percent: 0.5 }, { on: true, percent: 2 })
   assert.deepEqual(x.now('GBPUSD').slice(0, 2), [true, 0.5], 'nor into the form of it')

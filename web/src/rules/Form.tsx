@@ -188,6 +188,7 @@ function RulesForm({ account, accounts, active, all, analysis, onAccount, onSave
               {rule('lots', w.lotsMost, '', number('lots', w.units.lots, w.lotsMost), 42)}
               {rule('openTrades', w.openMost, '', number('openTrades', w.units.trades, w.openMost), 42)}
               {rule('noHedging', w.noHedging, w.noHedgingHint, null)}
+              {rule('requireStop', w.requireStop, w.requireStopHint, null)}
               {rule('news', w.noNews, w.noNewsHint, number('news', w.units.minutes, w.noNews, undefined, '±'))}
               {rule('weekend', w.noWeekend, w.noWeekendHint, null)}
               {draft.own.map((o, i) => {

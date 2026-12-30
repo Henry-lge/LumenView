@@ -112,6 +112,10 @@ types! {
         pub open_trades: Option<u32>,
         /// Buying and selling the same symbol at once is forbidden.
         pub no_hedging: bool,
+        /// Every new order needs a stop loss. Only written when it is on, for
+        /// an older version refuses rules with a field that it does not know.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        pub require_stop: bool,
         /// No new orders this many minutes before and after important news.
         pub news: Option<u32>,
         /// Nothing may be open at the weekend, and no new orders this many

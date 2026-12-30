@@ -607,17 +607,17 @@ pub fn judge_order(profile: &Profile, status: &Status, now: &Now, market: &Marke
         add(o.sl, &|sl| loss(symbol(&o.symbol), o.side, entry, sl, o.volume));
     }
 
+    found(Problem::NoStop, profile.require_stop && order.sl.is_none());
     if profile.daily.is_some() || profile.max.is_some() {
-        found(Problem::NoStop, order.sl.is_none());
         found(Problem::Unknown, status.equity.is_none() || others.is_none() || order.sl.is_some() && lost.is_none());
-        let all = lost.zip(others).map(|(a, b)| a + b);
-        let beyond = |s: &Option<LimitStatus>, all: f64| {
-            s.as_ref().and_then(|s| s.left).is_some_and(|l| all >= l - profile.early())
-        };
-        // Without a stop loss it is at least known whether anything is left.
-        let least = all.unwrap_or(0.0);
-        found(Problem::DailyLoss, beyond(&status.daily, least));
-        found(Problem::MaxLoss, beyond(&status.max, least));
+        // What an order without a stop loss can lose is not known. It counts as
+        // nothing, so that such an order passes wherever the smallest one with
+        // a stop loss would, and is refused once the others can use up the rest.
+        let least = lost.unwrap_or(0.0) + others.unwrap_or(0.0);
+        let beyond =
+            |s: &Option<LimitStatus>| s.as_ref().and_then(|s| s.left).is_some_and(|l| least >= l - profile.early());
+        found(Problem::DailyLoss, beyond(&status.daily));
+        found(Problem::MaxLoss, beyond(&status.max));
     }
 
     let more = |limit: Option<f64>, volume: f64| limit.is_some_and(|l| volume > l + 1e-9);

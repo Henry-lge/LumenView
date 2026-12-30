@@ -96,6 +96,7 @@ const de = {
 
   // Before an order
   notLimited: 'Verlust nicht begrenzt',
+  notCompared: 'Ohne Stop Loss lässt sich der mögliche Verlust nicht mit deinen Grenzen vergleichen.',
   needs: (left: string, needed: string) => `${left}, nötig ${needed}`,
   against: 'gegen offenen Trade',
   near: (minutes: number) => `weniger als ${minutes} Min. entfernt`,
@@ -188,6 +189,8 @@ const de = {
   openMost: 'Offen zugleich höchstens',
   noHedging: 'Kein Hedging',
   noHedgingHint: 'Nie Kauf und Verkauf im selben Symbol',
+  requireStop: 'Nur Orders mit Stop Loss',
+  requireStopHint: 'Gilt für neue Orders',
   noNews: 'Kein Trade um Nachrichten',
   noNewsHint: 'Nur hohe Wichtigkeit, braucht den Kalender',
   noWeekend: 'Nichts über das Wochenende',
@@ -298,6 +301,7 @@ const en: typeof de = {
   noRulesHint: 'Enter the limits and targets of your contract yourself. Then you always see here how you stand.',
 
   notLimited: 'Loss not limited',
+  notCompared: 'Without a stop loss the possible loss cannot be compared with your limits.',
   needs: (left, needed) => `${left}, needs ${needed}`,
   against: 'against an open trade',
   near: (minutes) => `less than ${minutes} min away`,
@@ -387,6 +391,8 @@ const en: typeof de = {
   openMost: 'Open at once at most',
   noHedging: 'No hedging',
   noHedgingHint: 'Never buy and sell the same symbol at once',
+  requireStop: 'Only orders with a stop loss',
+  requireStopHint: 'Applies to new orders',
   noNews: 'No trade around news',
   noNewsHint: 'Only high importance, needs the calendar',
   noWeekend: 'Nothing over the weekend',

@@ -4,7 +4,7 @@ import { curveOf, endOf } from './curve'
 import { copyOf, draftOf, emptyDraft, readDraft, takeOver } from './form'
 import { LockWatch } from './lock'
 import type { Day, Profile, Status, Verdict } from './model'
-import { beginOf, checkRows, dayOf, fitting, gainSays, mood, readMoney, rowsOf, sentence } from './text'
+import { beginOf, checkRows, dayOf, fitting, gainSays, mood, notCompared, readMoney, rowsOf, sentence } from './text'
 
 const now = Date.UTC(2026, 11, 29, 15, 33)
 const day = 86_400_000
@@ -33,6 +33,16 @@ test('the form gives back the rules that it shows', () => {
   assert.deepEqual(readDraft(draftOf(profile, now), profile, now), { profile })
   const more: Profile = { ...profile, daily: { limit: { value: 1234.5, percent: false }, base: 'equity' }, news: 2, weekend: 90, own: [{ name: 'A', text: 'b', done: true }], early: 50, lots: { perOrder: 1, perSymbol: 2, total: null } }
   assert.deepEqual(readDraft(draftOf(more, now), more, now), { profile: more })
+})
+
+test('a stop loss is only asked for where the user wants it', () => {
+  assert.equal(emptyDraft(10_000, now).on.requireStop, false)
+  assert.equal(draftOf(profile, now).on.requireStop, false, 'the answer leaves it out while it is off')
+  const off = readDraft(draftOf(profile, now), profile, now)
+  assert.ok('profile' in off && !('requireStop' in off.profile))
+  const strict: Profile = { ...profile, requireStop: true }
+  assert.deepEqual(readDraft(draftOf(strict, now), strict, now), { profile: strict })
+  assert.equal(copyOf(strict, emptyDraft(10_000, now), now).on.requireStop, true)
 })
 
 test('nothing is on before the user turns it on', () => {
@@ -84,6 +94,17 @@ test('what an order breaks comes first', () => {
   assert.deepEqual(checkRows(profile, status, verdict, order, 'EUR', true).map((r) => [r.name, plain(r.value), r.is]), [
     ['Heute noch', '544 €, nötig 578 €', 'bad'], ['Lots zusammen', '6,00 von 5,00', 'bad'], ['Insgesamt noch', '932 €', 'ok'], ['Hedging', 'keins', 'ok'],
   ])
+})
+
+test('without a stop loss it tells what cannot be compared, and what the others use up', () => {
+  const free = { ...order, sl: null }
+  assert.deepEqual([notCompared(profile, free), notCompared(profile, order), notCompared({ ...profile, daily: null, max: null }, free)], [true, false, false])
+  const today = (v: Partial<Verdict>) => {
+    const r = checkRows(profile, status, { loss: null, others: 0, unlimited: false, problems: [], refused: false, ...v }, free, 'EUR', true).find((r) => r.name === 'Heute noch')!
+    return [plain(r.value), r.is]
+  }
+  assert.deepEqual(today({}), ['544 €', 'ok'])
+  assert.deepEqual(today({ others: 560, problems: ['dailyLoss'], refused: true }), ['544 €, nötig 560 €', 'bad'])
 })
 
 test('without a calendar the rule about news is not told as kept', () => {

@@ -36,6 +36,7 @@ fn profile() -> Profile {
         lots: Lots::default(),
         open_trades: None,
         no_hedging: false,
+        require_stop: false,
         news: None,
         weekend: None,
         own: vec![],
@@ -395,7 +396,6 @@ fn an_order_may_not_lose_more_than_is_left() {
     // 200 are left. From the ask at 1.1002 it is 20 more than from the bid.
     assert_eq!(problems(&p, buy(1.0, Some(1.0983))), []);
     assert_eq!(problems(&p, buy(1.0, Some(1.0982))), [Problem::DailyLoss]);
-    assert_eq!(problems(&p, buy(0.01, None)), [Problem::NoStop]);
     let v = a.order(&p, at(1, 12), &buy(1.0, Some(1.0992)));
     assert_eq!((v.loss, v.others, v.refused), (Some(100.0), Some(0.0), false));
     // What is open can lose, too.
@@ -404,6 +404,48 @@ fn an_order_may_not_lose_more_than_is_left() {
     assert_eq!((v.others, v.unlimited, v.problems), (Some(110.0), false, vec![Problem::DailyLoss]));
     // Without the lock the rules only tell.
     assert!(!a.order(&Profile { lock: false, ..p }, at(1, 12), &buy(1.0, Some(1.0992))).refused);
+}
+
+#[test]
+fn a_stop_loss_is_only_needed_where_the_user_wants_it() {
+    let p = profile();
+    let strict = Profile { require_stop: true, ..profile() };
+    let mut a = Account::new(trade("1", at(1, 9), at(1, 10), -300.0));
+    let noon = at(1, 12);
+    let v = a.order(&p, noon, &buy(1.0, None));
+    assert_eq!((v.loss, v.problems, v.refused), (None, vec![], false));
+    let v = a.order(&strict, noon, &buy(1.0, None));
+    assert_eq!((v.problems, v.refused), (vec![Problem::NoStop], true));
+    assert_eq!(a.order(&strict, noon, &buy(1.0, Some(1.0992))).problems, []);
+    // It does not depend on the limits.
+    let v = a.order(&Profile { daily: None, max: None, ..strict }, noon, &buy(1.0, None));
+    assert_eq!((v.problems, v.refused), (vec![Problem::NoStop], true));
+
+    // 200 are left. What is open can lose 190, or all of it.
+    a.positions = vec![position("7", Side::Buy, Some(1.0981))];
+    assert_eq!(a.order(&p, noon, &buy(1.0, None)).problems, []);
+    a.positions = vec![position("7", Side::Buy, Some(1.0980))];
+    let v = a.order(&p, noon, &buy(1.0, None));
+    assert_eq!((v.others, v.problems, v.refused), (Some(200.0), vec![Problem::DailyLoss], true));
+    // An open position without a stop loss does not stand in the way either.
+    a.positions = vec![position("7", Side::Buy, None)];
+    let v = a.order(&p, noon, &buy(1.0, None));
+    assert_eq!((v.unlimited, v.problems), (true, vec![]));
+
+    let mut a = Account::new(trade("1", at(1, 9), at(1, 10), -500.0));
+    let v = a.order(&p, noon, &buy(0.01, None));
+    assert_eq!((v.problems, v.refused), (vec![Problem::Locked, Problem::DailyLoss], true));
+}
+
+#[test]
+fn rules_without_the_stop_loss_field_stay_readable() {
+    let off = serde_json::to_value(profile()).unwrap();
+    assert!(off.get("requireStop").is_none(), "an older version could not read it");
+    assert!(!serde_json::from_value::<Profile>(off).unwrap().require_stop);
+    let strict = Profile { require_stop: true, ..profile() };
+    let on = serde_json::to_value(&strict).unwrap();
+    assert_eq!(on["requireStop"], true);
+    assert_eq!(serde_json::from_value::<Profile>(on).unwrap(), strict);
 }
 
 #[test]

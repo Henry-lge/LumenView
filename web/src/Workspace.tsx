@@ -260,8 +260,9 @@ function Charts({ desk, pine, analysis, symbols, state, watchlists }: ChartsProp
   const plan = (a: Analysis) => {
     const idea = ideaOf(a)
     if (!idea || !openDraft(planner, idea, true)) return
-    // The setup tells the lots for this risk, so the draft has to as well.
-    if (risk.percent !== null) desk.prefer({ byRisk: true })
+    // The setup tells the lots for this risk, so the draft has to as well. Later orders keep the size
+    // that the user chose: with a risk that stayed on they would all need a stop loss.
+    if (risk.percent !== null && !planning.byRisk) planner.editOrder(idea.symbol, idea.digits, { size: { on: true, percent: risk.percent, from: null } })
   }
   const choose = (next: Column) => {
     const close = next === column
