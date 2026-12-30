@@ -1,0 +1,45 @@
+[package]
+name = "lumenview"
+description = "Live charts straight from an MT5 broker, shown in the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+lexopt = "0.3"
+rand = "0.10"
+rust-embed = { version = "8", features = ["mime-guess"] }
+serde.workspace = true
+serde_json.workspace = true
+subtle = "2"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "process", "time", "signal"] }
+ureq = { version = "3.6.1", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+lumenview-analysis = { path = "../analysis" }
+lumenview-api.workspace = true
+lumenview-archive = { path = "../archive" }
+lumenview-core = { path = "../core" }
+lumenview-feeds = { path = "../feeds" }
+lumenview-guard = { path = "../guard" }
+lumenview-manager = { path = "../manager" }
+lumenview-mcp = { path = "../mcp" }
+lumenview-plugins = { path = "../plugins" }
+lumenview-prop = { path = "../prop" }
+lumenview-sources = { path = "../sources" }
+zeroize = "1.9.2"
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["json"] }
+futures-util = "0.3.34"
+http-body-util = "0.1"
+lv-mt5 = { path = "../lv-mt5" }
+mt5-sim = { path = "../sim" }
+tempfile = "3.27.0"
+rmcp = { version = "3.17.1", features = ["client", "transport-streamable-http-client-reqwest"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "handshake"] }
+tower = { version = "0.5", features = ["util"] }
