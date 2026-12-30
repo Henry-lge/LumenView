@@ -1,0 +1,126 @@
+/* What was recorded. Measures as designed. */
+.archive .scroll { gap: 0; padding-top: 0; font-variant-numeric: tabular-nums; }
+.archive .tiles { display: flex; gap: 10px; padding-bottom: 14px; margin: 0; }
+.archive .tiles > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 10px 14px; border-radius: 8px; background: var(--bg); }
+.archive .tiles dt { font-size: 12px; line-height: 16px; color: var(--muted); }
+.archive .tiles dd { font-size: 15px; line-height: 20px; font-weight: 600; }
+.archive .tiles dd + dd { font-size: 11px; line-height: 14px; font-weight: 400; color: var(--muted); }
+.archive .held { display: block; border-collapse: collapse; }
+.archive .held :is(thead, tbody) { display: block; }
+.archive .held tr { display: grid; grid-template-columns: 128px 112px 112px 150px 120px 86px 60px; align-items: center; height: 40px; border-bottom: 1px solid var(--line); }
+.archive .held thead tr { height: 30px; }
+.archive .held :is(th, td) { padding: 0; text-align: left; font-weight: 400; white-space: nowrap; }
+.archive .held thead th { font-size: 12px; line-height: 16px; color: var(--muted); }
+.archive .held :is(th, td):nth-child(6) { text-align: right; padding-right: 22px; }
+.archive .held :is(th, td) > input { display: block; }
+.archive .held tbody tr { cursor: default; }
+.archive .held tbody tr[aria-selected='true'] { margin: 0 -10px; padding: 0 10px; border-color: transparent; border-radius: 6px; background: var(--raised); }
+.archive .held tbody th button { padding: 0; font-weight: 600; background: none; cursor: default; }
+.archive .held tbody th small { margin-left: 8px; font-size: 11px; color: var(--muted); }
+.archive .held .muted { color: var(--muted); }
+.archive .held .warn { color: var(--warn); font-weight: 500; }
+.archive .days { display: flex; flex-direction: column; gap: 10px; padding: 16px 0 12px; border-bottom: 1px solid var(--line); }
+.archive .days header { height: auto; padding: 0; justify-content: flex-start; gap: 12px; }
+.archive .days h3 { font-size: 15px; line-height: 20px; }
+.archive .days :is(ol, ul) { margin: 0; padding: 0; list-style: none; display: flex; }
+.archive .days header ul { gap: 16px; font-size: 11px; line-height: 14px; color: var(--muted); }
+.archive .days header li { display: flex; align-items: center; gap: 6px; }
+.archive .days header li::before { content: ''; width: 10px; height: 10px; border-radius: 2px; background: var(--blue); }
+.archive .days header .candles::before { background: var(--faint); }
+.archive .days header .gap::before { background: var(--warn); }
+.archive .days ol { width: 792px; max-width: 100%; height: 56px; }
+.archive .days ol li { position: relative; flex: 1 1 0; min-width: 0; }
+.archive .days ol i { position: absolute; inset: 0 3px auto 0; height: 34px; border-radius: 3px; overflow: hidden; }
+.archive .days ol .ticks i { background: color-mix(in srgb, var(--blue) 75%, transparent); }
+.archive .days ol .candles i { border: 1px solid var(--widget); border-bottom: 9px solid var(--faint); }
+.archive .days ol .none i { border: 1px solid var(--widget); }
+.archive .days ol .closed i { top: 14px; height: 6px; border-radius: 2px; background: var(--raised); }
+.archive .days ol b { position: absolute; left: 0; right: 0; background: var(--warn); }
+.archive .days ol span { position: absolute; top: 40px; left: 0; font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; }
+.archive .days .missed { gap: 28px; min-height: 18px; }
+.archive .days .missed li { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.archive .days .missed li:not(.rest)::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--warn); }
+.archive .days .missed small { font-size: inherit; color: var(--muted); }
+.archive .days .missed .rest { color: var(--muted); }
+.archive .limits { display: flex; gap: 36px; padding-top: 8px; }
+.archive .limits .option { flex: 1; min-height: 48px; gap: 12px; }
+.archive .limits small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted); }
+.archive .limits .unit { flex: none; position: relative; width: 104px; font-weight: 400; color: var(--muted); }
+.archive .limits .unit input { width: 104px; height: 32px; padding: 0 34px 0 9px; color: var(--text); }
+.archive .limits .unit i { position: absolute; right: 10px; top: 7px; font-style: normal; }
+.archive footer .doing { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
+.archive footer .doing button { display: flex; align-items: center; gap: 7px; padding: 0; font-weight: 500; color: var(--blue); background: none; white-space: nowrap; }
+
+dialog.import { width: min(680px, calc(100vw - 32px)); padding: 24px; }
+dialog.import[open] { display: flex; flex-direction: column; gap: 18px; }
+.import > header { height: auto; padding: 0; }
+.import h1 { margin: 0; }
+.import > p { color: var(--muted); }
+.import > p.note, .import > p.error { color: var(--text); }
+.import .files { margin: 0; padding: 6px 14px; list-style: none; border-radius: 8px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.import .files li { display: flex; align-items: center; gap: 12px; min-height: 42px; }
+.import .files li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--faint); }
+.import .files .good::before { background: var(--up); }
+.import .files .warn { color: inherit; }
+.import .files .warn::before { background: var(--warn); }
+.import .files .bad::before { background: var(--down); }
+.import .files b { width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.import .files span { flex: 1; color: var(--muted); }
+.import .files small { font-size: 12px; line-height: 16px; color: var(--muted); }
+.import .files .warn small { color: var(--warn); }
+/* Only there when it is wanted. */
+.import .files .icon { flex: none; margin-right: -8px; padding: 4px; color: var(--muted); }
+.import .files li:not(:hover, :focus-within) .icon { position: absolute; opacity: 0; }
+.import .plus { align-self: flex-start; display: flex; align-items: center; gap: 7px; padding: 0; font-weight: 500; color: var(--blue); background: none; }
+.import .pair { display: flex; gap: 14px; }
+.import .pair label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.import .pair select { appearance: none; width: 100%; height: 34px; padding: 0 28px 0 10px; font: inherit; font-size: 13px; line-height: 18px; color: var(--text); border: 1px solid var(--line); border-radius: 6px; background: var(--bg) var(--chevron) no-repeat right 12px center / 9px; }
+.import > footer { margin: 0; padding: 0; border: 0; }
+
+/* How the connection is, under the account. */
+.connection { position: fixed; z-index: 40; top: 84px; right: 80px; width: 340px; max-height: calc(100vh - 124px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--menu-shadow); font-variant-numeric: tabular-nums; }
+.connection > header { display: flex; align-items: center; justify-content: space-between; }
+.connection h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+.connection > header span { font-size: 12px; line-height: 16px; color: var(--muted); }
+.connection dl { margin: 0; }
+.connection dd { margin: 0; }
+.connection .now { display: flex; gap: 8px; }
+.connection .now > div { flex: 1; display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 6px; background: var(--bg); }
+.connection .now dt { font-size: 11px; line-height: 14px; color: var(--muted); }
+.connection .now dd { font-weight: 600; white-space: nowrap; }
+.connection dd.slow { color: var(--warn); }
+.connection figure { margin: 0; display: flex; flex-direction: column; gap: 4px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.connection figcaption { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted); }
+.connection svg { display: block; width: 100%; overflow: visible; }
+.connection svg path { fill: none; stroke: var(--blue); stroke-width: 1.6; }
+.connection svg path.slow { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 4; }
+.connection svg text { font-size: 11px; fill: var(--warn); }
+.connection .rows { display: flex; flex-direction: column; gap: 7px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.connection .rows > div { display: flex; justify-content: space-between; gap: 12px; }
+.connection .rows :is(dt, dd.off) { color: var(--muted); }
+.connection > footer { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0; border: 0; }
+.connection .link { padding: 0; font-weight: 500; color: var(--blue); background: none; }
+.connection .second { height: 28px; padding: 0 10px; font-size: 12px; }
+.statusbar .latency { padding: 0; height: 20px; font-size: 12px; color: inherit; background: none; }
+.statusbar .latency:hover { color: var(--text); }
+.statusbar .latency.slow { color: var(--warn); }
+
+/* Figures that anybody can have, on the tab "Quellen" of the options. */
+.publics { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.options .publics h3 { margin: 0; padding-bottom: 6px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text); }
+.publics .supply { display: flex; align-items: center; min-height: 48px; border-top: 1px solid var(--line); }
+.publics .supply > i { flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--faint); }
+.publics .supply > i.on { background: var(--up); }
+.publics .supply > i.bad { background: var(--down); }
+.publics .supply > p { flex: 1; min-width: 0; margin: 0; padding-left: 12px; display: flex; flex-direction: column; gap: 1px; }
+.publics .supply strong { font-weight: 500; color: var(--text); }
+.publics :is(small, .now) { font-size: 12px; line-height: 16px; color: var(--muted); }
+.publics .now { flex: none; width: 230px; }
+.publics .supply > div { flex: none; width: 112px; display: flex; justify-content: flex-end; }
+.publics button { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+.publics button.second { color: var(--text); }
+.publics .choice { display: grid; grid-template-columns: 1fr 1fr auto auto; align-items: end; gap: 8px; padding: 4px 0 12px 20px; }
+.publics .choice label { display: grid; gap: 4px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.publics .choice input { width: 100%; height: 32px; }
+.publics .choice button { height: 32px; }
+.publics .choice .hint { grid-column: 1 / -1; margin: 0; padding: 0; }
