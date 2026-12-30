@@ -1,0 +1,42 @@
+/* Figures from outside the broker, in the page on the right. */
+.publications { display: grid; margin: -2px 0; }
+.published { display: flex; align-items: center; gap: 12px; min-height: 58px; }
+.published p { margin: 0; display: flex; flex-direction: column; }
+.published > p:first-child { flex: none; width: 92px; }
+.published > p:first-child > span, .published > p:first-child button { font-size: 12px; line-height: 16px; color: var(--muted); }
+.published > p:first-child button { height: auto; padding: 0; font-weight: 400; }
+.published > p:first-child button:hover { color: var(--text); }
+.published strong { font-size: 15px; line-height: 20px; font-weight: 600; }
+.published > p:last-child { flex: 1; align-items: flex-end; text-align: right; white-space: nowrap; }
+.published b { font-size: 13px; line-height: 18px; font-weight: 500; }
+.analysis .published small { font-size: 11px; line-height: 14px; }
+.published > .unset { flex: 1; align-items: flex-end; text-align: right; }
+.published > .unset .hint { display: block; padding: 0; }
+.analysis .hint .link { display: inline; height: auto; }
+.trace { flex: none; width: 118px; height: 46px; }
+.trace path { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linejoin: round; }
+.trace.blue path { stroke: var(--blue); }
+.choose { display: grid; gap: 8px; padding: 8px 0; }
+.choose label { display: grid; gap: 4px; color: var(--muted); }
+.choose .hint { margin: 0; padding: 0; }
+.choose .buttons { margin: 0; display: flex; justify-content: flex-end; gap: 8px; }
+.choose .buttons button { height: 30px; padding: 0 12px; }
+.exchange-markets { display: flex; gap: 4px; }
+.exchange-markets button { height: 24px; padding: 0 10px; color: var(--muted); }
+.exchange-markets button[aria-pressed='true'] { color: var(--text); background: var(--raised); }
+.weeks { position: relative; height: 130px; margin: 0; }
+.weeks svg { display: block; width: calc(100% - 40px); height: 130px; }
+.weeks path { stroke: var(--faint); stroke-width: 1; }
+.weeks rect { fill-opacity: 0.6; }
+.weeks rect.up { fill: var(--up); }
+.weeks rect.down { fill: var(--down); }
+.weeks rect.now { fill-opacity: 1; }
+.weeks > span { position: absolute; left: calc(100% - 34px); transform: translateY(-50%); font-size: 11px; line-height: 14px; color: var(--muted); }
+.weeks figcaption { position: absolute; left: 0; right: 40px; bottom: 1px; display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted); }
+.cot { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cot :is(th, td) { height: 24px; padding: 0; font-weight: 400; text-align: right; }
+.cot :is(th, td):first-child { text-align: left; }
+.cot :is(th, td):last-child { width: 80px; }
+.cot td:nth-child(2) { font-weight: 500; }
+.cot thead th { height: 20px; font-size: 11px; color: var(--muted); }
+.analysis .hint.origin { white-space: normal; margin: 0; padding: 0; font-size: 11px; line-height: 14px; }

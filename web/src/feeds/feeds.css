@@ -1,0 +1,108 @@
+/* The page "Quellen" */
+.feeds section { display: flex; flex-direction: column; }
+.options .feeds.scroll { gap: 18px; padding-top: 0; }
+.options .feeds h3 { font-size: 15px; line-height: 20px; color: var(--text); }
+.feeds table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.feeds thead th { height: 32px; padding: 0; width: 92px; font-size: 11px; line-height: 14px; font-weight: 400; color: var(--muted); text-align: center; vertical-align: middle; white-space: nowrap; }
+.feeds thead th:first-child { width: auto; text-align: left; }
+.feeds thead th:last-child { width: 112px; }
+.feeds tbody tr { height: 58px; border-top: 1px solid var(--line); }
+.feeds tbody th { padding: 0; text-align: left; font-weight: 500; }
+.feeds tbody th > i, .feed-access header > i { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--faint); vertical-align: middle; }
+.feeds tbody th > i.on, .feed-access header > i.on { background: var(--up); }
+.feeds tbody th > i.bad, .feed-access header > i.bad { background: var(--down); }
+.feeds tbody th > span { display: inline-block; width: calc(100% - 8px); padding-left: 12px; vertical-align: middle; }
+.feeds tbody small { display: block; margin-top: 1px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted); }
+.feeds tbody small.error { color: var(--down); }
+.feeds td { padding: 0; font-size: 12px; line-height: 16px; color: var(--muted); text-align: center; }
+.feeds td svg { display: inline-block; vertical-align: middle; color: var(--up); }
+.feeds td .none { color: var(--faint); }
+.feeds td:last-child { text-align: right; }
+.feeds td button { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+.feeds td button.second { color: var(--text); }
+.feeds .later { gap: 8px; }
+.feeds .later p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.feeds .later span { display: flex; align-items: center; height: 26px; padding: 0 11px; border: 1px dashed var(--widget); border-radius: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.feeds .later small { font-size: 12px; line-height: 16px; color: var(--muted); }
+.options .feeds + footer { justify-content: flex-start; min-height: 63px; }
+
+/* The access to a source. The options wait behind it, out of sight, and so does what darkens the page for them. */
+dialog.options:has(dialog.feed-access[open]) { visibility: hidden; }
+dialog.options dialog.feed-access[open] { visibility: visible; }
+dialog.feed-access { width: min(600px, calc(100vw - 32px)); padding: 24px; }
+.feed-access form, .feed-access .manage, .feed-access .remove { display: flex; flex-direction: column; gap: 16px; }
+.options .feed-access header { height: auto; padding: 0; gap: 10px; justify-content: flex-start; }
+.options .feed-access header h1 { flex: 1; margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.options .feed-access header .icon { width: 28px; height: 28px; margin: 0 -5px 0 0; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.feed-access .muted { color: var(--muted); }
+.feed-access .field { display: grid; gap: 5px; min-width: 0; }
+.feed-access .field label { font-size: 12px; line-height: 16px; color: var(--muted); }
+.feed-access .field input:not(:disabled) { color: var(--text); }
+.feed-access .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.feed-access .about { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.feed-access .about svg { flex: none; }
+.feed-access .note { margin: 0; }
+.feed-access .note.framed { border: 1px solid var(--warn); background: transparent; }
+.feed-access .note.framed svg { color: var(--warn); }
+.feed-access .note.help { display: grid; gap: 8px; }
+.feed-access .note.help ol { margin: 0; padding-left: 18px; }
+.feed-access .findings { margin: 0; padding: 8px 14px; list-style: none; border-radius: 8px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.feed-access .findings li, .feed-access .findings p { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.feed-access .findings svg { flex: none; color: var(--faint); }
+.feed-access .findings .met svg { color: var(--up); }
+.feed-access .findings span { flex: 1; }
+.feed-access .findings small { font-size: 12px; line-height: 16px; color: var(--muted); }
+.options .feed-access footer { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.feed-access footer .space { flex: 1; }
+.feed-access footer button { height: 34px; padding: 0 14px; }
+.feed-access footer .link { padding: 0; font-weight: 500; }
+.options .feed-access footer button.link { color: var(--blue); }
+.options .feed-access footer button.second { color: var(--text); font-weight: 600; }
+.options .feed-access footer button.danger { color: var(--down); }
+.options .feed-access footer button.bad { color: var(--on-accent); background: var(--down); font-weight: 600; }
+.options .feed-access footer button.bad:hover:not(:disabled) { background: var(--down-hover); }
+.feed-access button:disabled { opacity: 0.45; }
+
+/* Two windows beside each other while the user is asked. */
+dialog.feed-access.pair-of-two { width: auto; margin-top: 20vh; max-width: calc(100vw - 32px); padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+dialog.feed-access.pair-of-two[open] { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 20px; }
+.pair-of-two > section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--window-shadow); }
+.pair-of-two .manage { width: min(560px, calc(100vw - 32px)); padding: 24px; }
+.pair-of-two .remove { width: min(400px, calc(100vw - 32px)); padding: 22px; gap: 14px; }
+.pair-of-two .manage > h2 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); }
+.pair-of-two .remove > h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text); }
+.pair-of-two dl { margin: 0; display: grid; gap: 8px; font-variant-numeric: tabular-nums; }
+.pair-of-two dl div { display: flex; justify-content: space-between; gap: 12px; }
+.pair-of-two .option { min-height: 0; padding: 0; border: 0; }
+.pair-of-two ul:not(.findings) { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pair-of-two ul:not(.findings) li { display: flex; align-items: center; gap: 8px; }
+.options .pair-of-two .remove footer { justify-content: flex-end; }
+
+/* The card "Stimmung" */
+.sentiment { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.sentiment li { display: flex; align-items: center; gap: 10px; height: 26px; font-size: 12px; line-height: 16px; }
+.sentiment b { flex: none; width: 62px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.sentiment span { flex: none; width: 34px; color: var(--up); }
+.sentiment span:last-child { color: var(--down); text-align: right; }
+.sentiment div { flex: 1; display: flex; gap: 2px; height: 8px; }
+.sentiment i { flex: 0 1 0; background: var(--up); border-radius: 3px 0 0 3px; }
+.sentiment i:last-child { background: var(--down); border-radius: 0 3px 3px 0; }
+.sentiment.old { filter: grayscale(1); opacity: 0.6; }
+.when { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; line-height: 14px; color: var(--muted); }
+.no-source { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 18px; color: var(--muted); }
+.no-source > div { display: grid; justify-items: start; gap: 8px; }
+.no-source .link { padding: 0; font-weight: 500; }
+.sentiment .one-sided :is(b, span) { font-weight: 700; }
+
+.sentiment-settings { display: grid; gap: 14px; padding: 10px 16px 12px; }
+.sentiment-settings header { display: flex; align-items: center; justify-content: space-between; }
+.sentiment-settings h3 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text); }
+.sentiment-settings .icon { width: 26px; height: 26px; margin-right: -5px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.sentiment-settings .field { display: grid; gap: 5px; font-size: 12px; line-height: 16px; color: var(--muted); }
+.sentiment-settings .segments button { flex: 1; height: 26px; }
+.sentiment-settings .from { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 18px; color: var(--text); }
+.sentiment-settings small { display: block; font-size: 12px; line-height: 16px; color: var(--muted); }
+.sentiment-settings small.error { color: var(--down); }
+.sentiment-settings .unit { flex: none; width: 92px; }
+.sentiment-settings .unit input { width: 100%; height: 34px; }
+.sentiment-settings .link { display: flex; align-items: center; gap: 8px; justify-self: start; padding: 0; font-weight: 500; }
