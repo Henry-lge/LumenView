@@ -1,0 +1,29 @@
+[package]
+name = "lumenview-feeds"
+description = "Data sources besides the broker: what each can do, how it is reached, and where its access is kept"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+futures-util = "0.3.34"
+keyring = "4.2"
+lumenview-api.workspace = true
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "tls12", "std"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "net", "macros", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+ureq = { version = "3.6.1", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+webpki-roots = "1.0.12"
+zeroize = "1.9.2"
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }
