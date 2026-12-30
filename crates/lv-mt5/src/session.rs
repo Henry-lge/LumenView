@@ -116,6 +116,8 @@ pub(crate) struct Hub {
     listener: Listener,
     observer: Option<Arc<dyn Observer>>,
     pub(crate) wants: Mutex<Wants>,
+    /// Whether books outlive a change of the list of symbols.
+    keep_books: bool,
     /// Ticks with every quote.
     pub(crate) quoted: watch::Sender<u64>,
     /// Ticks with every change of the account.
@@ -123,11 +125,16 @@ pub(crate) struct Hub {
 }
 
 impl Hub {
-    pub(crate) fn new(listener: Listener, observer: Option<Arc<dyn Observer>>) -> Self {
+    pub(crate) fn new(
+        listener: Listener,
+        observer: Option<Arc<dyn Observer>>,
+        keep_books: bool,
+    ) -> Self {
         Self {
             listener,
             observer,
             wants: Mutex::default(),
+            keep_books,
             quoted: watch::Sender::new(0),
             changed: watch::Sender::new(0),
         }
@@ -694,9 +701,11 @@ impl Runner {
             let wanted = wants.depth.iter().filter(|name| !refused.contains(*name));
             let numbers = distinct(wanted.map(String::as_str), catalog);
             let depth = (numbers != view.depth_subscribed).then(|| {
-                // Whether a list replaces the one before is not known, so every
-                // book has to start with a full state again.
-                view.books.clear();
+                // Whether the stream of a symbol goes on without a gap is up to
+                // the server. If in doubt, every book starts with a full state again.
+                let keep = self.shared.hub.keep_books;
+                view.books
+                    .retain(|number, _| keep && numbers.contains(number));
                 view.depth_subscribed.clone_from(&numbers);
                 for instrument in numbers.iter().filter_map(|n| catalog.numbered(*n)) {
                     wants

@@ -18,6 +18,7 @@ use lumenview_api::{
 use lumenview_core::diagnosis::{past, result_line};
 use lumenview_core::{App, EnvLogin, Error, Options, Phase, Simulator, Timeframe, config_dir};
 use tokio::time::sleep;
+use zeroize::Zeroizing;
 
 use crate::newlist::Follower;
 use crate::{Flags, Result, login};
@@ -57,11 +58,13 @@ const TRIGGER: &str = "5. Let an order be triggered";
 const PART: &str = "6. Close a part";
 const CLOSE: &str = "7. Close";
 const REFUSAL: &str = "8. An order that the broker has to refuse";
+const KEEPING: &str = "Market depth that goes on while the list changes (a new login, only reads)";
 const TIDY: &str = "Tidying up, then the list after a new login";
 const HISTORY: &str = "History with deals, deleted orders and payments";
 /// Everything that the list at the end of a demo test tells, in order.
-const ALL: [&str; 14] = [
+const ALL: [&str; 15] = [
     ACCOUNT, PRICES, CANDLES, DEPTH, NEW_LIST, CHANGES, SEVERAL, PENDING, TRIGGER, PART, CLOSE, REFUSAL, TIDY, HISTORY,
+    KEEPING,
 ];
 
 /// How long to wait between logins, and for the market.
@@ -77,6 +80,8 @@ struct Pace {
     offline: Duration,
     /// The longest wait for a whole order book. It comes about every 31 s.
     whole: Duration,
+    /// The longest wait for an exchange rate.
+    rate: Duration,
 }
 
 const REAL: Pace = Pace {
@@ -86,7 +91,53 @@ const REAL: Pace = Pace {
     near: 1.0,
     offline: OFFLINE,
     whole: WHOLE,
+    rate: PRICE,
 };
+
+/// What only a demo test has.
+struct Whole {
+    follower: Follower,
+    /// Logs in after the first one has ended, and goes on showing books while
+    /// the list changes.
+    second: Second,
+}
+
+struct Second {
+    app: App,
+    follower: Follower,
+    server: String,
+    number: u64,
+    password: Zeroizing<String>,
+    /// Fingerprint of the certificate that the first login accepted.
+    pin: Option<String>,
+}
+
+impl Second {
+    fn new(
+        options: Options,
+        server: &str,
+        number: u64,
+        password: Zeroizing<String>,
+        pin: Option<String>,
+    ) -> Result<Self> {
+        let follower = Follower::default();
+        let raw_depth = Some(follower.sink());
+        let app = App::new(Options { raw_depth, depth_rest: Duration::ZERO, keep_depth: true, ..options })?;
+        Ok(Self { app, follower, server: server.into(), number, password, pin })
+    }
+}
+
+/// A single login. The certificate comes before the password.
+async fn enter(app: &App, server: &str, number: u64, password: &Zeroizing<String>, pin: Option<&String>) -> Result {
+    match app.login(server, number, password.clone()).await {
+        Err(Error::Certificate(c)) if pin == Some(&c.sha256) => {
+            app.trust(server, &c.sha256)?;
+            Ok(app.login(server, number, password.clone()).await?)
+        }
+        Err(Error::Certificate(c)) => Err(format!("certificate not confirmed, fingerprint {}", c.sha256).into()),
+        done => Ok(done?),
+    }
+}
 
 /// What came out of one part of the run.
 #[derive(Default, Clone, Copy)]
@@ -157,7 +208,7 @@ pub async fn run(flags: &Flags, env: EnvLogin, whole: bool) -> Result {
     let unreadable = config_dir().map(|dir| keep_unreadable(dir, say.clone()));
     let follower = Follower::default();
     let app = App::new(Options {
-        simulator,
+        simulator: simulator.clone(),
         diagnosis: Some(say.clone()),
         unreadable,
         raw_depth: Some(follower.sink()),
@@ -165,18 +216,11 @@ pub async fn run(flags: &Flags, env: EnvLogin, whole: bool) -> Result {
         depth_rest: Duration::ZERO,
         ..Options::default()
     })?;
-    // The certificate comes before the password, so this is one login at most.
-    let mut result = app.login(server, number, password.clone()).await;
-    if let Err(Error::Certificate(c)) = &result {
-        if flags.pin.as_ref() != Some(&c.sha256) {
-            return Err(format!("certificate not confirmed, fingerprint {}", c.sha256).into());
-        }
-        app.trust(server, &c.sha256)?;
-        result = app.login(server, number, password).await;
-    }
-    if let Err(e) = result {
+    let second = Options { simulator, diagnosis: Some(say.clone()), ..Options::default() };
+    let second = Second::new(second, server, number, password.clone(), flags.pin.clone())?;
+    if let Err(e) = enter(&app, server, number, &password, flags.pin.as_ref()).await {
         say(&format!("[ERROR] The login did not work: {e}. It is not tried again."));
-        return Err(e.into());
+        return Err(e);
     }
 
     let stop = Arc::new(AtomicBool::new(false));
@@ -187,7 +231,8 @@ pub async fn run(flags: &Flags, env: EnvLogin, whole: bool) -> Result {
             wanted.store(true, Relaxed);
         }
     });
-    let done = check(app.clone(), &flags.symbol, whole.then_some(follower), REAL, say, logins, stop).await;
+    let done =
+        check(app.clone(), &flags.symbol, whole.then_some(Whole { follower, second }), REAL, say, logins, stop).await;
     app.logout();
     println!("Log: {}", path.display());
     done
@@ -253,7 +298,7 @@ async fn check(
     app: App,
     symbol: &str,
     // Only in a demo test.
-    follower: Option<Follower>,
+    demo: Option<Whole>,
     pace: Pace,
     say: lumenview_core::diagnosis::Sink,
     logins: Arc<AtomicU32>,
@@ -292,9 +337,8 @@ async fn check(
         tallies: Mutex::default(),
     };
     let begun = crate::now();
-    let whole = follower.is_some();
-    if let Some(f) = &follower
-        && let Err(e) = c.reading(f).await
+    if let Some(w) = &demo
+        && let Err(e) = c.reading(&w.follower).await
     {
         c.fail(&format!("Stopped before any order: {e}"));
         c.summary(true);
@@ -314,9 +358,16 @@ async fn check(
         c.fail(&format!("TIDYING UP IS INCOMPLETE, please look in MetaTrader: {e}"));
         c.tell_what_is_left().await;
     }
-    if whole {
+    if let Some(w) = demo {
         if let Err(e) = c.history(begun).await {
             c.fail(&format!("The history cannot be read: {e}"));
+        }
+        // Whatever is still open needs the user more than this.
+        if tidy.is_ok()
+            && steps.is_ok()
+            && let Err(e) = c.keeping(w.second).await
+        {
+            c.fail(&format!("The books could not be followed: {e}"));
         }
         c.summary(tidy.is_ok());
     }
@@ -699,12 +750,34 @@ impl Check {
         let symbols = Core::symbols(&self.app, &self.a).await?;
         let names: BTreeSet<_> = symbols.iter().map(|s| &s.name).collect();
         self.expect(&format!("{} symbols, none twice", symbols.len()), names.len() == symbols.len());
-        let contract = self.app.contract(&self.symbol).await?;
-        self.expect("contract with volumes, price steps and the value of a move", {
-            [contract.volume_min, contract.volume_step, contract.tick_size, contract.unit_value]
-                .iter()
-                .all(|v| v.is_some_and(|v| v > 0.0))
-        });
+        let start = Instant::now();
+        let contract = loop {
+            let contract = self.app.contract(&self.symbol).await?;
+            // The value of a move needs an exchange rate, which comes with the first prices.
+            if contract.unit_value.is_some() || start.elapsed() > self.pace.rate {
+                break contract;
+            }
+            sleep(Duration::from_millis(100)).await;
+        };
+        let missing: Vec<_> = [
+            ("the smallest volume", contract.volume_min),
+            ("the step of the volume", contract.volume_step),
+            ("the price step", contract.tick_size),
+            ("the value of a move, for which an exchange rate is needed", contract.unit_value),
+        ]
+        .into_iter()
+        .filter(|(_, v)| !v.is_some_and(|v| v > 0.0))
+        .map(|(name, _)| name)
+        .collect();
+        let after = start.elapsed().as_secs_f64();
+        if missing.is_empty() {
+            self.expect(
+                &format!("contract with volumes, price steps and the value of a move, complete after {after:.1} s"),
+                true,
+            );
+        } else {
+            self.fail(&format!("contract: after {after:.1} s this is still missing: {}", missing.join("; ")));
+        }
 
         self.title(PRICES)?;
         let q = self.quote().await?;
@@ -751,10 +824,7 @@ impl Check {
     /// Adds a second symbol for a moment, again and again, while the changes of
     /// the first book are still applied.
     async fn new_list(&self, follower: &Follower, names: impl Iterator<Item = &str>) -> Result {
-        let names: BTreeSet<&str> = names.collect();
-        let suffix = self.symbol.get(6..).unwrap_or_default();
-        let second = ["GBPUSD", "USDJPY", "EURUSD"].map(|n| format!("{n}{suffix}"));
-        let Some(second) = second.iter().find(|n| **n != self.symbol && names.contains(n.as_str())) else {
+        let Some(second) = self.other_symbol(names) else {
             self.not_seen("there is no second symbol");
             return Ok(());
         };
@@ -767,7 +837,7 @@ impl Check {
             // Not always at the same distance to the last whole book.
             sleep(self.pace.whole / 30 * round).await;
             let (start, knew) = (Instant::now(), follower.knows());
-            let other = self.app.watch_depth(&self.a, std::slice::from_ref(second)).await?;
+            let other = self.app.watch_depth(&self.a, std::slice::from_ref(&second)).await?;
             sleep(self.pace.whole / 25).await;
             drop(other);
             let changed = Instant::now();
@@ -812,6 +882,98 @@ impl Check {
                 "measured: {exact} of {ROUNDS} rounds without a gap, {gaps} with a gap, {anew} times the server began anew"
             );
             self.expect(&what, true);
+        }
+        Ok(())
+    }
+
+    fn other_symbol<'a>(&self, names: impl Iterator<Item = &'a str>) -> Option<String> {
+        let names: BTreeSet<&str> = names.collect();
+        let suffix = self.symbol.get(6..).unwrap_or_default();
+        let other = ["GBPUSD", "USDJPY", "EURUSD"].map(|n| format!("{n}{suffix}"));
+        other.into_iter().find(|n| *n != self.symbol && names.contains(n.as_str()))
+    }
+
+    /// Logs in once more, with a program that goes on showing a book while the
+    /// list changes. The next whole book tells whether that was right.
+    async fn keeping(&self, second: Second) -> Result {
+        self.title(KEEPING)?;
+        // Never two connections at once.
+        self.app.logout();
+        self.wait_for_login().await;
+        let Second { app, follower, server, number, password, pin } = second;
+        enter(&app, &server, number, &password, pin.as_ref()).await?;
+        self.logins.fetch_add(1, Relaxed);
+        tokio::spawn(give_up(app.clone(), self.pace.offline, self.say.clone()));
+        let done = self.keep_round(&app, &follower).await;
+        app.logout();
+        done
+    }
+
+    async fn keep_round(&self, app: &App, follower: &Follower) -> Result {
+        let account = app.accounts().await?.into_iter().next().ok_or("no account")?;
+        if account.is_demo != Some(true) {
+            return Err("according to the server no demo account".into());
+        }
+        let a = account.account_id;
+        let symbols = Core::symbols(app, &a).await?;
+        let Some(other) = self.other_symbol(symbols.iter().map(|s| s.name.as_str())) else {
+            self.not_seen("there is no second symbol");
+            return Ok(());
+        };
+        let _watch = app.watch_depth(&a, std::slice::from_ref(&self.symbol)).await?;
+        let look = async || app.depth(&a, &self.symbol).await;
+        let start = Instant::now();
+        while !(follower.knows() && look().await?.state == DepthState::Live) {
+            if start.elapsed() > self.pace.whole {
+                self.not_seen("there is no book to follow");
+                return Ok(());
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+
+        let (start, corrected) = (Instant::now(), look().await?.corrected);
+        let mut added = Some(app.watch_depth(&a, std::slice::from_ref(&other)).await?);
+        let mut changed = None;
+        // How long the book was not shown.
+        let mut hidden = Duration::ZERO;
+        let mut last = Instant::now();
+        loop {
+            if look().await?.state != DepthState::Live {
+                hidden += last.elapsed();
+            }
+            last = Instant::now();
+            if added.is_some() && start.elapsed() > self.pace.whole / 25 {
+                added = None;
+                changed = Some(Instant::now());
+            }
+            if changed.is_some_and(|c| !follower.since(c).is_empty() || c.elapsed() > self.pace.whole) {
+                break;
+            }
+            sleep(Duration::from_millis(20)).await;
+        }
+        // The program hears of the book a moment after the follower.
+        sleep(Duration::from_millis(200)).await;
+        let corrected = look().await?.corrected - corrected;
+        let books = follower.since(start);
+        let changes: u32 = books.iter().map(|b| b.changes).sum();
+        let (anew, differs) = (books.iter().any(|b| b.anew), books.iter().any(|b| b.same == Some(false)));
+        (self.say)(&format!(
+            "  {} whole books after {changes} changes, begun anew: {anew}, corrected: {corrected}, not shown for {:.1} s",
+            books.len(),
+            hidden.as_secs_f64()
+        ));
+        if books.is_empty() {
+            self.not_seen("no whole book came to compare with");
+            return Ok(());
+        }
+        self.expect("the book is shown all the time while the list changes", hidden.is_zero());
+        const RIGHT: &str = "the next whole book is what was shown until then";
+        if corrected > 0 || differs {
+            self.fail(&format!("{RIGHT}. It was not, so books must not go on with this broker"));
+        } else if changes == 0 && !anew {
+            self.not_seen("nothing changed before the next whole book, so it proves nothing");
+        } else {
+            self.expect(RIGHT, true);
         }
         Ok(())
     }
@@ -1261,7 +1423,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let unreadable = Some(keep_unreadable(dir.path().join("new"), say.clone()));
         let app = App::new(Options {
-            simulator,
+            simulator: simulator.clone(),
             diagnosis: Some(say.clone()),
             unreadable,
             raw_depth: Some(follower.sink()),
@@ -1269,11 +1431,15 @@ mod tests {
             ..Options::default()
         })
         .unwrap();
+        let mut pin = None;
         let login = || app.login("Sim-Demo", 1000, String::from("simulation").into());
         if let Err(Error::Certificate(c)) = login().await {
             app.trust("Sim-Demo", &c.sha256).unwrap();
+            pin = Some(c.sha256.clone());
             login().await.unwrap();
         }
+        let options = Options { simulator, diagnosis: Some(say.clone()), ..Options::default() };
+        let second = Second::new(options, "Sim-Demo", 1000, String::from("simulation").into(), pin).unwrap();
         let pace = Pace {
             logins: Duration::from_millis(200),
             triggers: Duration::from_secs(3),
@@ -1281,8 +1447,9 @@ mod tests {
             near: 1.0,
             offline: Duration::from_secs(6),
             whole: Duration::from_secs(4),
+            rate: Duration::from_secs(5),
         };
-        let done = check(app, "EURUSD", whole.then_some(follower), pace, say, logins, ended).await;
+        let done = check(app, "EURUSD", whole.then_some(Whole { follower, second }), pace, say, logins, ended).await;
         let lines = lines.lock().unwrap().join("\n");
         let kept: Vec<_> = std::fs::read_dir(dir.path().join("new")).into_iter().flatten().flatten().collect();
         // A message about a change can be unreadable too, that is another line.
@@ -1368,6 +1535,55 @@ mod tests {
         let (positions, orders) = sim.open();
         assert!(positions.len() == 1 && positions[0].ticket == foreign && orders.is_empty());
         assert!(sim.trades().len() <= MAX_SENT as usize);
+    }
+
+    #[tokio::test]
+    async fn it_tells_whether_a_book_may_go_on_while_the_list_changes() {
+        for (list, right) in [(DepthList::GoesOn, true), (DepthList::Loses, false)] {
+            let config = Config { depth_list: list, tick_every: Duration::from_millis(100), ..with_payments() };
+            let sim = Arc::new(Server::start(config).await.unwrap());
+            sim.set_price("EURUSD", 1.128, 1.1281);
+            let same = sim.clone();
+            let hear = move |line: &str| {
+                if line.contains(WAITS) {
+                    same.set_price("EURUSD", 1.1278, 1.1279);
+                }
+                false
+            };
+            let (done, text) = run_all(&sim, true, LONG, hear).await;
+            let part = text.split(&format!("=== {KEEPING}")).nth(1).unwrap().split("=== Result").next().unwrap();
+            assert_eq!(!part.contains("[DEVIATION]"), right, "{list:?}\n{text}");
+            assert_eq!(done.is_ok(), right, "{list:?}\n{text}");
+            if right {
+                assert!(
+                    part.contains("[ok] the book is shown all the time") && part.contains("[ok] the next"),
+                    "{part}"
+                );
+            }
+        }
+    }
+
+    /// The first prices come late, so the rate for the value of a move does too.
+    #[tokio::test]
+    async fn it_waits_for_the_rate_and_names_what_is_missing() {
+        for (quiet, expected) in [
+            (3, "[ok] contract with volumes, price steps and the value of a move, complete after"),
+            (3600, "this is still missing: the value of a move, for which an exchange rate is needed"),
+        ] {
+            let quiet = Duration::from_secs(quiet);
+            let sim = Server::start(Config { quiet, ..with_payments() }).await.unwrap();
+            let done = tokio::time::timeout(
+                Duration::from_secs(12),
+                run_all(&sim, true, LONG, |line| line.contains("contract")),
+            );
+            // Without a price the run would go on waiting.
+            if let Ok((_, text)) = done.await {
+                assert!(text.contains(expected), "{text}");
+            } else {
+                panic!("it did not stop: {expected}");
+            }
+            assert!(sim.trades().is_empty());
+        }
     }
 
     /// A stop right after the reading, so nothing is sent.

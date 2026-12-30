@@ -69,6 +69,11 @@ pub struct Access {
     /// If the connection breaks this soon after the first depth subscription of a
     /// symbol, that symbol is not subscribed again.
     pub depth_blame: Duration,
+    /// Keeps the books of symbols that stay when [`Terminal::follow_depth`] changes
+    /// the list, as long as the connection holds. Only right for a server that goes
+    /// on sending their changes without a gap. Otherwise a book can be wrong until
+    /// its next full state. If off, all books start anew with every change.
+    pub keep_depth: bool,
     /// Watches the raw traffic.
     pub observer: Option<Arc<dyn Observer>>,
     /// Replaces the network, for tests and simulators.
@@ -77,7 +82,8 @@ pub struct Access {
 
 impl Access {
     /// Access with the usual key, public authorities, 15 s for each address, 30 s
-    /// for [`Self::longest_pause`], 35 s for [`Self::depth_blame`] and no observer.
+    /// for [`Self::longest_pause`], 35 s for [`Self::depth_blame`], without
+    /// [`Self::keep_depth`] and without an observer.
     pub fn new(
         server: impl Into<String>,
         account: u64,
@@ -96,6 +102,7 @@ impl Access {
             connect_limit: Duration::from_secs(15),
             longest_pause: LONGEST_PAUSE,
             depth_blame: DEPTH_BLAME,
+            keep_depth: false,
             observer: None,
             dialer: None,
         }
@@ -272,7 +279,7 @@ impl Terminal {
             depth_blame: access.depth_blame,
             server: Mutex::new(access.server),
             last_address: Mutex::default(),
-            hub: Arc::new(Hub::new(listener, access.observer)),
+            hub: Arc::new(Hub::new(listener, access.observer, access.keep_depth)),
             phase: watch::Sender::new(Phase::Down),
             latest: Mutex::default(),
             orders,
@@ -518,7 +525,9 @@ impl Terminal {
 
     /// Replaces the list of symbols whose market depth is followed.
     ///
-    /// The first state arrives only after a moment; see [`DepthState`].
+    /// The first state arrives only after a moment; see [`DepthState`]. Books of
+    /// symbols that stay in the list start anew as well, unless
+    /// [`Access::keep_depth`] is set.
     pub fn follow_depth<S: Into<String>>(&self, names: impl IntoIterator<Item = S>) {
         self.core.hub.wants.lock().unwrap().depth = names.into_iter().map(Into::into).collect();
         self.core.sync();

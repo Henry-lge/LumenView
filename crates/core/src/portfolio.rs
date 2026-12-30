@@ -203,7 +203,11 @@ impl Session {
         if from == to {
             return Some(1.0);
         }
-        self.direct_rate(from, to).or_else(|| Some(self.direct_rate(from, "USD")? * self.direct_rate("USD", to)?))
+        self.direct_rate(from, to).or_else(|| {
+            // Both at once, so that both are subscribed to by the first question.
+            let (first, second) = (self.direct_rate(from, "USD"), self.direct_rate("USD", to));
+            Some(first? * second?)
+        })
     }
 
     fn direct_rate(&mut self, from: &str, to: &str) -> Option<f64> {
@@ -235,6 +239,20 @@ impl Session {
         };
         let currency = self.client.cached_account()?.currency;
         Some(own * self.rate(&spec.profit_currency, &currency)?)
+    }
+
+    /// Fills in what positions earn if only a price was missing for it. Asks
+    /// the server nothing. Tells whether anything is new.
+    pub(crate) fn fill_values(&mut self) -> bool {
+        let Some(mut p) = self.portfolio.take() else { return false };
+        let mut new = false;
+        for h in p.positions.iter_mut().filter(|h| h.unit_value.is_none() && h.position.swap.is_some()) {
+            let value = self.client.cached_spec(&h.position.symbol).and_then(|spec| self.unit_value(&spec));
+            h.unit_value = value.map(|v| v * h.position.volume);
+            new |= value.is_some();
+        }
+        self.portfolio = Some(p);
+        new
     }
 }
 
@@ -316,7 +334,6 @@ impl App {
             }
             s.settle_stops(&mut positions, &mut orders);
             s.held = positions.iter().map(|p| p.symbol.as_str().into()).collect();
-            let known = s.converters.len();
             let held = positions.into_iter().zip(specs).map(|(p, spec)| Held {
                 unit_value: spec.and_then(|spec| Some(s.unit_value(&spec)? * p.lots)).filter(|_| p.swap.is_some()),
                 unknown: unknown(p.stop_loss, p.take_profit),
@@ -340,10 +357,6 @@ impl App {
             };
             if !s.expected.is_empty() {
                 look_again(s, Duration::from_secs(3));
-            }
-            if s.converters.len() > known {
-                // The values come with the next look, once the rates are here.
-                look_again(s, Duration::from_secs(1));
             }
             let changed = s.portfolio.as_ref() != Some(&portfolio);
             s.portfolio = Some(portfolio);

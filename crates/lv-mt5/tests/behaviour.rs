@@ -1243,6 +1243,74 @@ async fn market_depth() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn books_can_outlive_a_new_list() {
+    use lv_mt5::DepthState::{Live, Unknown, Waiting};
+    use lv_mt5::wire::{DepthLevel, DepthRecord};
+    let push = |broker: &Broker, symbol, state, levels: &[(u8, i64, i64)]| {
+        let levels = levels.iter().map(|(side, price, amount)| DepthLevel {
+            side: *side,
+            price: *price,
+            amount: *amount,
+        });
+        let record = DepthRecord {
+            symbol,
+            time: 5,
+            milliseconds: 0,
+            state,
+            flags: 0,
+            levels: levels.collect(),
+        };
+        broker.push(command::DEPTH, DepthRecord::write_all(&[record]));
+    };
+    let full = [(0, 0, 0), (1, 120_011, 5)];
+    for keep in [false, true] {
+        let broker = Broker::new();
+        let mut access = access(&broker, PASSWORD);
+        assert!(!access.keep_depth);
+        access.keep_depth = keep;
+        let terminal = Terminal::open(access, Arc::new(|_| {})).await.unwrap();
+        let state = |name| terminal.depth(name).unwrap().state;
+        terminal.follow_depth(["EURUSD"]);
+        settle().await;
+        push(&broker, 1, 1, &full);
+        settle().await;
+
+        // One more symbol: only the new one has to wait.
+        terminal.follow_depth(["EURUSD", "GBPUSD"]);
+        settle().await;
+        assert_eq!(broker.count(command::SUBSCRIBE_DEPTH), 2);
+        assert_eq!(state("EURUSD"), if keep { Live } else { Waiting });
+        assert_eq!(state("GBPUSD"), Waiting);
+        // The stream simply goes on.
+        push(&broker, 1, 2, &[(1, 120_011, 3)]);
+        settle().await;
+        let depth = terminal.depth("EURUSD").unwrap();
+        assert_eq!(depth.state, if keep { Live } else { Unknown });
+        assert_eq!(depth.asks.first().map(|l| l.amount), keep.then_some(8));
+
+        // Who leaves the list starts anew after coming back.
+        push(&broker, 1, 1, &full);
+        settle().await;
+        assert_eq!(state("EURUSD"), Live);
+        terminal.follow_depth(["GBPUSD"]);
+        settle().await;
+        terminal.follow_depth(["EURUSD", "GBPUSD"]);
+        settle().await;
+        assert_eq!(state("EURUSD"), Waiting);
+
+        // Nothing outlives the connection.
+        push(&broker, 1, 1, &full);
+        settle().await;
+        assert_eq!(state("EURUSD"), Live);
+        sleep(Duration::from_secs(36)).await;
+        broker.hang_up();
+        sleep(Duration::from_secs(5)).await;
+        assert!(terminal.online());
+        assert_eq!(state("EURUSD"), Waiting);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn time_to_blame_depth_can_be_set() {
     use lv_mt5::DepthState;
     for (wait, want) in [(10, DepthState::Refused), (30, DepthState::Waiting)] {

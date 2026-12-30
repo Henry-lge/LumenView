@@ -225,3 +225,34 @@ async fn a_whole_book_that_nobody_can_read_leaves_it_unknown() {
     let took = began.elapsed();
     assert!(took > Duration::from_millis(1200) && took < every * 3 / 2, "{took:?}");
 }
+
+/// Off by default, see [`Options::keep_depth`].
+#[tokio::test]
+async fn with_the_option_a_book_is_shown_on_while_the_list_changes() {
+    for (list, right) in [(DepthList::GoesOn, true), (DepthList::Loses, false)] {
+        let config = Config {
+            depth_check: Duration::from_secs(2),
+            depth_list: list,
+            tick_every: Duration::from_millis(50),
+            ..Config::demo(1000, "simulation")
+        };
+        let sim = Server::start(config).await.unwrap();
+        sim.set_price("EURUSD", 1.1, 1.1001);
+        let simulator = Some(Simulator { server: SERVER.into(), address: sim.addr() });
+        let app = App::new(Options { simulator, keep_depth: true, ..Options::default() }).unwrap();
+        let a = login(&app).await;
+        let _one = app.watch_depth(&a, &names(&["EURUSD"])).await.unwrap();
+        let look = async || app.depth(&a, "EURUSD").await.unwrap();
+        until("the book", async || look().await.state == DepthState::Live).await;
+        let _two = app.watch_depth(&a, &names(&["GBPUSD"])).await.unwrap();
+        let start = Instant::now();
+        let mut always = true;
+        while start.elapsed() < Duration::from_secs(5) {
+            always &= look().await.state == DepthState::Live;
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(sim.depth_asked().len(), 2);
+        // What was left out is only found with the next whole book.
+        assert_eq!(always && look().await.corrected == 0, right, "{list:?}");
+    }
+}

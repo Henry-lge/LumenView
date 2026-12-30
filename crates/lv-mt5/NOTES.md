@@ -57,11 +57,16 @@ and `DirectoryIdentity` replace them. The test servers use invented ones.
 - **Depth** of a symbol counts as refused if the connection breaks within 35 s
   (`Access::depth_blame`) after its first subscription, even if data arrived already. That lasts until a
   new client is opened.
+- **Books when the list of symbols changes** start anew by default. With
+  `Access::keep_depth` those of symbols in both lists stay, within one connection.
 - **Raw questions** (`Terminal::ask_raw`) refuse every documented command that
   trades, logs in, subscribes or has no answer. Unknown numbers are sent.
 - **`current_price`** of a position follows the quotes; its `profit` is the last
   value from the server.
 
-## Not checked against a real server
-Everything. All tests use the server in `tests/support`, which behaves as the
+## Checked against a real server
+An app with this crate traded on one demo account on 2026-12-30. No pending order
+was reached by the price there, and `Access::keep_depth` did not exist yet.
+
+The tests here do not show how a real server behaves. All of them use the server in `tests/support`, which behaves as the
 description says. All data in the tests is invented.

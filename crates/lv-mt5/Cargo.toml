@@ -2,8 +2,8 @@
 name = "lv-mt5"
 version = "0.1.0"
 edition = "2024"
-description = "Client for the MetaTrader 5 web terminal protocol"
 license.workspace = true
+description = "Client for the MetaTrader 5 web terminal protocol"
 publish = false
 
 [dependencies]

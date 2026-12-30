@@ -457,3 +457,45 @@ async fn a_refused_new_login_is_not_repeated() {
     sleep(Duration::from_secs(4)).await;
     assert_eq!(sim.logins(), logins + 1);
 }
+
+/// Only the prices come late. The server is asked nothing for it.
+#[tokio::test]
+async fn a_late_price_makes_the_results_known_at_once_also_without_a_window() {
+    // The profit is in yen, and the account in euros, so it takes two rates.
+    for (symbol, window) in [(E, true), (E, false), ("USDJPY", false)] {
+        let quiet = Duration::from_secs(4);
+        let tick_every = Duration::from_millis(50);
+        let sim = Server::start(Config { quiet, tick_every, ..Config::demo(1000, "simulation") }).await.unwrap();
+        sim.foreign_position(symbol, false, 0.02);
+        let simulator = Some(Simulator { server: "Sim-Demo".into(), address: sim.addr() });
+        let app = App::new(Options { simulator, ..Options::default() }).unwrap();
+        let login = || app.login("Sim-Demo", 1000, String::from("simulation").into());
+        if let Err(Error::Certificate(c)) = login().await {
+            app.trust("Sim-Demo", &c.sha256).unwrap();
+            login().await.unwrap();
+        }
+        let a = app.accounts().await.unwrap()[0].account_id.clone();
+        let stream = window.then(|| app.open_stream());
+        let value = || app.standing(&a).and_then(|s| s.portfolio.positions.first()?.unit_value);
+        let start = Instant::now();
+        while app.quote(&a, symbol).await.is_err() {
+            // Until then nothing is made up.
+            assert_eq!((value(), app.standing(&a).and_then(|s| s.equity)), (None, None));
+            assert!(start.elapsed() < Duration::from_secs(20));
+            sleep(Duration::from_millis(10)).await;
+        }
+        let priced = Instant::now();
+        while value().is_none() || app.standing(&a).is_none_or(|s| s.equity.is_none()) {
+            assert!(priced.elapsed() < Duration::from_millis(500), "{symbol} {window}: {:?}", app.standing(&a));
+            sleep(Duration::from_millis(10)).await;
+        }
+        if let Some(stream) = stream {
+            let shown = async {
+                while !stream.next().await.portfolio.is_some_and(|p| p.positions.iter().any(|h| h.unit_value.is_some()))
+                {
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(1), shown).await.expect("the window hears of it");
+        }
+    }
+}

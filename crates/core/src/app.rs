@@ -118,6 +118,11 @@ pub struct Options {
     /// any more. Every new list makes all books unknown until they are told
     /// again as a whole, so it changes as rarely as possible.
     pub depth_rest: Duration,
+    /// Shows the other books on while the list changes. Only a measurement
+    /// with one broker speaks for it. If a server leaves something out, a book
+    /// is wrong until it is told as a whole again, about 31 s, and so is its
+    /// past. If a server stops telling a book, the last state stays for good.
+    pub keep_depth: bool,
     /// Gets the diagnosis instead of the file in `config_dir`.
     pub diagnosis: Option<diagnosis::Sink>,
     /// Only for measuring. The program itself keeps no raw data.
@@ -136,6 +141,7 @@ impl Default for Options {
             clock_settle: Duration::from_secs(60),
             depth_risk: None,
             depth_rest: Duration::from_secs(600),
+            keep_depth: false,
             diagnosis: None,
             unreadable: None,
             raw_depth: None,
@@ -428,6 +434,7 @@ impl App {
                 // Nobody locks an account here, however often it logs in.
                 access.longest_pause = Duration::from_secs(2);
             }
+            access.keep_depth = self.0.options.keep_depth;
             access.depth_blame = self.0.options.depth_risk.unwrap_or(access.depth_blame);
             if let Some(sink) = sink {
                 access.observer = Some(Arc::new(mt5::Ear(move |what: Heard<'_>| {
@@ -1147,7 +1154,11 @@ impl Shared {
             server_time: q.server_time,
             received: if half { old.map_or(0, |o| o.received) } else { q.received },
         };
+        let priced = |q: &Quote| q.bid > 0.0 && q.ask > 0.0;
+        // Until now the equity was unknown for want of this price.
+        let first = s.held.contains(&q.symbol) && priced(&next) && !old.is_some_and(priced);
         s.quotes.insert(q.symbol.clone(), next.clone());
+        let filled = s.converters.contains(&q.symbol) && s.fill_values();
         s.beat.ticked(&q.symbol, q.received);
         let ahead = s.clock.tick(&q.symbol, q.server_time, q.received, self.state.clock_offset, self.clock_settle);
         if ahead.is_some() {
@@ -1171,6 +1182,16 @@ impl Shared {
         {
             let _ = s.events.send(api::Event::Quote(quote));
         }
+        if filled {
+            self.push_portfolio();
+        }
+        if let Some(s) = self.session.as_ref().filter(|s| (filled || first) && s.events.receiver_count() > 0) {
+            if filled {
+                let _ = s.events.send(api::Event::PositionsChanged);
+            }
+            let _ = s.events.send(api::Event::Account(self.account_info(s)));
+        }
+        let Some(s) = &mut self.session else { return };
         let Some(bid) = q.bid else { return };
         let mut changed = Vec::new();
         for (key, chart) in s.charts.iter_mut().filter(|(key, _)| key.0 == q.symbol) {
