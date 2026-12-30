@@ -1,0 +1,19 @@
+[package]
+name = "lumenview-archive"
+description = "Keeps the ticks and candles of a broker on this computer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+crc32fast = "1.5"
+lumenview-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
