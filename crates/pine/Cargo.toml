@@ -1,0 +1,19 @@
+[package]
+name = "lumenview-pine"
+description = "Runs Pine Script indicators on candles and describes what they draw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff = { version = "0.2", default-features = false }
+opentern-core = { path = "../../third_party/opentern/crates/core" }
+opentern-engine = { path = "../../third_party/opentern/crates/engine" }
+opentern-pine = { path = "../../third_party/opentern/crates/pine" }
+opentern-series = { path = "../../third_party/opentern/crates/series" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "lumenview-pine-wasm"
+description = "The Pine engine as the WebAssembly module the page's worker loads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+lumenview-pine = { path = "../pine" }
+
+# Exporting a function counts as unsafe, so not the workspace's `forbid`.
+[lints.rust]
+unsafe_code = "deny"
