@@ -1,0 +1,48 @@
+import type { FeatureGroup } from '../analysis/studies'
+import { pick } from '../lang'
+
+export const w = pick({
+  title: 'Exportieren', pages: { candles: 'Kerzen', ticks: 'Ticks', journal: 'Journal', events: 'Ereignisse', statistics: 'Statistik', ml: 'Daten für ML' }, action: 'Kerzen oder Daten für ML exportieren',
+  symbol: 'Symbol', timeframe: 'Zeitrahmen', period: 'Zeitraum', format: 'Format', own: 'Eigener Zeitraum', from: 'Von', to: 'Bis', until: (a: string, b: string) => `${a} bis ${b}`,
+  features: 'Merkmale', groups: {
+    trend: ['Trend und Struktur', 'BOS, CHoCH, Bias'], volatility: ['Volatilität', 'ATR, realisiert'], volume: ['Volumen', 'Tick Volume, relativ'], time: ['Zeit', 'Session, Wochentag'],
+    zones: ['Zonen', 'Order Blocks, FVG, OTE'], orderflow: ['Orderflow', 'nur wo Ticks aufgezeichnet sind'],
+  } satisfies Record<FeatureGroup, [string, string]>,
+  foreignOff: 'Schalte dafür die Zinsen oder den COT-Report ein, oder wähle ein Symbol für den VIX. Das geht in der Analyse in den Karten dazu.',
+  foreign: ['Fremde Daten', 'US10Y, VIX, COT'], scripts: ['Eigene Indikatoren', 'Pine und Plugins'], scriptsOff: 'Leg dafür einen Indikator in Pine oder ein Plugin in den aktiven Chart. Strategien zählen nicht dazu.',
+  scriptsOn: 'Die sichtbaren Linien aus dem aktiven Chart, berechnet für dieses Symbol und diesen Zeitrahmen. Plugins rechnen mit den neuesten 20.000 Kerzen, davor bleiben ihre Spalten leer.',
+  left: { ahead: (names: string) => `Bleibt weg, weil sich Werte mit späteren Kerzen noch ändern: ${names}.`, failed: (names: string) => `Bleibt weg, weil die Berechnung nicht geklappt hat: ${names}.` },
+  label: 'Label', goals: { tripleBarrier: 'Triple-Barrier', return: 'Rendite' }, barriers: 'Ziel, Stop', and: (a: string, b: string) => `${a} und ${b} ATR`, time: 'Zeit', candles: (n: number) => `${n} Kerzen`,
+  split: 'Aufteilung', splitBy: '70 / 15 / 15 nach Zeit', gap: 'Lücke dazwischen', where: 'Ziel, Stop und Zeit stellst du in der Karte Triple-Barrier ein.',
+  causal: 'Jede Zeile kennt nur, was in diesem Moment schon bekannt war. Das letzte Label bleibt leer, weil das Ergebnis noch fehlt.',
+  zone: { utc: 'Alle Zeiten stehen in der Datei in UTC.', server: 'Die Uhr des Brokers ist noch nicht bekannt. Die Zeiten stehen deshalb auf seiner Uhr.' },
+  ticks: 'Ticks gibt es nur aus der Zeit, in der LumenView lief. Die Spalte gap sagt, warum davor etwas fehlen kann.', noTicks: 'In diesem Zeitraum sind keine Ticks aufgezeichnet.', cutTicks: 'Mehr als 500.000 Ticks passen nicht in eine Datei. Es sind die neuesten.',
+  source: 'Konto', all: 'Alle', notes: 'Meine Notizen mitspeichern',
+  journal: 'Eine Zeile je Trade, mit Gewinn, Kosten und Tags. Die Zeiten stehen auf der Uhr des Brokers.', noTrades: 'In diesem Zeitraum gibt es keine abgeschlossenen Trades.',
+  events: 'Sweeps, Ausbrüche, Struktur und Setups der letzten 30 Tage, weiter reicht die Liste nicht. Die Zeiten stehen auf der Uhr des Brokers.', noEvents: 'In diesem Zeitraum gibt es keine Ereignisse.',
+  setups: 'Jede Zeile ist ein Setup aus dem Chart und was mit Ziel, Stop und Zeit daraus wurde. Gespeichert werden die neuesten 500.', noSetups: 'In diesem Zeitraum gibt es keine Setups.',
+  size: (rows: string, columns: number) => `${rows} Zeilen, ${columns} Spalten`, about: (rows: string) => `etwa ${rows} Zeilen`, counting: 'Wird berechnet …', none: 'In diesem Zeitraum gibt es keine Kerzen.', failed: 'Die Daten ließen sich nicht laden. Versuch es noch einmal.',
+  cut: 'Mehr als 60.000 Zeilen passen nicht in eine Datei. Es sind die neuesten.', cancel: 'Abbrechen', save: 'Datei speichern', loading: (percent: number) => `Lädt, ${percent} %`, noFeatures: 'Wähl mindestens eine Gruppe von Merkmalen.',
+}, {
+  title: 'Export', pages: { candles: 'Candles', ticks: 'Ticks', journal: 'Journal', events: 'Events', statistics: 'Statistics', ml: 'Data for ML' }, action: 'Export candles or data for ML',
+  symbol: 'Symbol', timeframe: 'Timeframe', period: 'Period', format: 'Format', own: 'Own period', from: 'From', to: 'To', until: (a: string, b: string) => `${a} to ${b}`,
+  features: 'Features', groups: {
+    trend: ['Trend and structure', 'BOS, CHoCH, bias'], volatility: ['Volatility', 'ATR, realized'], volume: ['Volume', 'Tick volume, relative'], time: ['Time', 'Session, weekday'],
+    zones: ['Zones', 'Order blocks, FVG, OTE'], orderflow: ['Order flow', 'only where ticks were recorded'],
+  } satisfies Record<FeatureGroup, [string, string]>,
+  foreignOff: 'For this, turn on the yields or the COT report, or choose a symbol for the VIX. Their cards in the analysis let you do that.',
+  foreign: ['Other data', 'US10Y, VIX, COT'], scripts: ['Your indicators', 'Pine and plugins'], scriptsOff: 'For this, put an indicator in Pine or a plugin into the active chart. Strategies do not count.',
+  scriptsOn: 'The visible lines of the active chart, computed for this symbol and timeframe. Plugins compute with the newest 20,000 candles, before that their columns stay empty.',
+  left: { ahead: (names: string) => `Left out because values still change with later candles: ${names}.`, failed: (names: string) => `Left out because the calculation did not work: ${names}.` },
+  label: 'Label', goals: { tripleBarrier: 'Triple barrier', return: 'Return' }, barriers: 'Target, stop', and: (a: string, b: string) => `${a} and ${b} ATR`, time: 'Time', candles: (n: number) => `${n} candles`,
+  split: 'Split', splitBy: '70 / 15 / 15 by time', gap: 'Gap in between', where: 'Set target, stop and time in the card Triple barrier.',
+  causal: 'Each row only knows what was known at that moment. The last label stays empty because its result is still missing.',
+  zone: { utc: 'All times in the file are in UTC.', server: 'The clock of the broker is not known yet. So the times are on its clock.' },
+  ticks: 'Ticks only exist from the time when LumenView was running. The column gap tells why some can be missing before.', noTicks: 'No ticks were recorded in this period.', cutTicks: 'A file holds at most 500,000 ticks. These are the newest ones.',
+  source: 'Account', all: 'All', notes: 'Save my notes, too',
+  journal: 'One row for each trade, with profit, costs and tags. Times are on the clock of the broker.', noTrades: 'There are no closed trades in this period.',
+  events: 'Sweeps, breakouts, structure and setups of the last 30 days, the list goes no further back. Times are on the clock of the broker.', noEvents: 'There are no events in this period.',
+  setups: 'Each row is a setup in the chart and what became of it with target, stop and time. The newest 500 are saved.', noSetups: 'There are no setups in this period.',
+  size: (rows: string, columns: number) => `${rows} rows, ${columns} columns`, about: (rows: string) => `about ${rows} rows`, counting: 'Calculating …', none: 'There are no candles in this period.', failed: 'The data could not be loaded. Try again.',
+  cut: 'A file holds at most 60,000 rows. These are the newest ones.', cancel: 'Cancel', save: 'Save file', loading: (percent: number) => `Loading, ${percent}%`, noFeatures: 'Choose at least one group of features.',
+})
