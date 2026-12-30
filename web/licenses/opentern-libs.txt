@@ -1,0 +1,5 @@
+The Pine Script libraries by TradingView, PineCoders and jdehorty that come
+with Opentern are subject to the terms of the Mozilla Public License 2.0,
+https://mozilla.org/MPL/2.0/. Their source is in the folder
+third_party/opentern/crates/pine/libs of
+https://github.com/Henry-lge/LumenView and is unchanged.
