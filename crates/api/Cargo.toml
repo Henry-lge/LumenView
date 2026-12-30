@@ -1,0 +1,22 @@
+[package]
+name = "lumenview-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# JSON schemas for the types, for tool descriptions in the MCP server.
+schema = ["dep:schemars"]
+
+[dependencies]
+async-trait.workspace = true
+schemars = { version = "1.2", optional = true }
+serde.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[dev-dependencies]
+serde_json.workspace = true
