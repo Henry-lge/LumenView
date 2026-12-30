@@ -1,0 +1,37 @@
+/mt5probe
+/lumenview
+/tradingui
+
+# Credentials
+.env
+.env.*
+!.env.example
+
+node_modules/
+/web/dist/
+/screenshots/
+
+# Rust
+/target/
+# Made by running the tests of the engine on their own
+/third_party/opentern/target/
+/third_party/opentern/Cargo.lock
+
+# Further working copies
+/.worktrees/
+
+# Built by web/build-pine.mjs
+/web/src/pine/generated/
+/web/.test/
+
+# Made by Tauri
+/crates/desktop/gen/
+
+# Log of mt5probe trade-check
+/broker-test.txt
+
+# Tools of single developers
+/.serena/
+
+# Logs of mt5probe demo-test
+/demo-test.txt
