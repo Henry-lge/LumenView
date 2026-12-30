@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work · Etwas funktioniert nicht
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or German. This is public: **no passwords, account numbers, access keys or tickets**, also not in pictures.
+        Weaknesses in security belong in a private report, see the "Security" tab.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: If possible, try it with the simulation too.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options: [Simulation, Demo account, Real account, Paper account or replay, Building or starting]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and commit
+      placeholder: Ubuntu 24.04, commit 1a2b3c4
+    validations:
+      required: true

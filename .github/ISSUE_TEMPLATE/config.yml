@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Indicators, strategies and plugins
+    url: https://github.com/Henry-lge/lumenview-plugins
+    about: Contributions for the marketplace go there.
