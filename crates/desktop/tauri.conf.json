@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "LumenView",
+  "identifier": "io.github.henry_lge.lumenview",
+  "app": {
+    "windows": [],
+    "security": { "capabilities": [] }
+  },
+  "bundle": {
+    "icon": ["icons/icon.png"]
+  }
+}

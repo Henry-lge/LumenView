@@ -1,0 +1,77 @@
+//! LumenView as a desktop program.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::error::Error;
+use std::process::ExitCode;
+use std::sync::{Arc, OnceLock};
+
+use lexopt::prelude::*;
+use lumenview::ai;
+use lumenview_core::{App, Options, move_config_dir};
+use lumenview_desktop::{Run, run};
+
+const HELP: &str = "\
+LumenView shows live charts directly from the MT5 server of your broker.
+
+Usage: lumenview-desktop [options]
+
+  --no-env       do not use MT5_SERVER, MT5_LOGIN and MT5_PASSWORD from the
+                 environment and from .env
+  --ai-port <n>  port of the access for an AI (MCP) on 127.0.0.1, otherwise 47615
+  --no-ai        no access for an AI
+  --help         this help
+";
+
+fn options() -> Result<Option<Run>, lexopt::Error> {
+    let mut run = Run { env: true, ai: Some(ai::Options { port: ai::PORT, dir: None }), simulation: false };
+    let mut args = lexopt::Parser::from_env();
+    while let Some(arg) = args.next()? {
+        match arg {
+            Long("no-env") => run.env = false,
+            Long("ai-port") => run.ai = Some(ai::Options { port: args.value()?.parse()?, dir: None }),
+            Long("no-ai") => run.ai = None,
+            Long("help") | Short('h') => return Ok(None),
+            _ => return Err(arg.unexpected()),
+        }
+    }
+    Ok(Some(run))
+}
+
+fn main() -> ExitCode {
+    let options = match options() {
+        Ok(Some(o)) => o,
+        Ok(None) => {
+            print!("{HELP}");
+            return ExitCode::SUCCESS;
+        }
+        Err(e) => {
+            eprintln!("Error: {e}\n\n{HELP}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match start(options) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn start(mut options: Run) -> Result<(), Box<dyn Error>> {
+    let dir = move_config_dir().ok_or("The folder for settings is unknown.")?;
+    if let Some(ai) = &mut options.ai {
+        ai.dir = Some(dir.clone());
+    }
+    // Few threads: each brings its own memory pool, and there is little to do.
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+    let app = Arc::new(OnceLock::new());
+    let started = app.clone();
+    let done = run(runtime.handle(), options, move || {
+        let app = App::new(Options { config_dir: Some(dir), ..Options::default() })?;
+        Ok(started.get_or_init(|| app).clone())
+    });
+    lumenview::end(runtime, app.get());
+    done
+}
