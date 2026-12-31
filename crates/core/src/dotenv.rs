@@ -30,7 +30,7 @@ impl EnvLogin {
     /// menu finds it.
     pub fn load() -> Result<Self, String> {
         let files = [Some(FILE.into()), config_dir().map(|d| d.join(FILE))];
-        Self::from(&first(files.into_iter().flatten()), |name| std::env::var(name).ok())
+        Self::from(&first(files.into_iter().flatten()).unwrap_or_else(|| FILE.into()), |name| std::env::var(name).ok())
     }
 
     /// Variables win over the file.
@@ -42,7 +42,9 @@ impl EnvLogin {
             Err(_) => return Err(format!("{FILE} cannot be read")),
             Ok(mut raw) => {
                 found.open_permissions = open_permissions(file);
-                let parsed = std::str::from_utf8(&raw).map_err(|_| format!("{FILE} is not text")).and_then(parse);
+                let parsed = std::str::from_utf8(&raw)
+                    .map_err(|_| format!("{FILE} is not text"))
+                    .and_then(|t| parse(t, FILE, [SERVER, LOGIN, PASSWORD]));
                 raw.zeroize();
                 values = parsed?;
             }
@@ -68,8 +70,8 @@ impl EnvLogin {
 }
 
 /// The first file that exists, readable or not. Two are never mixed.
-fn first(files: impl IntoIterator<Item = PathBuf>) -> PathBuf {
-    files.into_iter().find(|f| f.symlink_metadata().is_ok()).unwrap_or_else(|| FILE.into())
+pub(crate) fn first(files: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    files.into_iter().find(|f| f.symlink_metadata().is_ok())
 }
 
 #[cfg(unix)]
@@ -83,9 +85,10 @@ fn open_permissions(_: &Path) -> bool {
     false
 }
 
-type Values = [Option<Zeroizing<String>>; 3];
+pub(crate) type Values = [Option<Zeroizing<String>>; 3];
 
-fn parse(text: &str) -> Result<Values, String> {
+/// The values of these names. Messages contain `file` and the line, nothing else.
+pub(crate) fn parse(text: &str, file: &str, names: [&str; 3]) -> Result<Values, String> {
     let mut values = Values::default();
     for (n, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
         let line = line.trim();
@@ -94,10 +97,10 @@ fn parse(text: &str) -> Result<Values, String> {
         }
         let line = line.strip_prefix("export ").unwrap_or(line);
         let (name, value) =
-            line.split_once('=').ok_or_else(|| format!("{FILE}, line {}: NAME=VALUE is expected", n + 1))?;
+            line.split_once('=').ok_or_else(|| format!("{file}, line {}: NAME=VALUE is expected", n + 1))?;
         let value = value.trim();
         let quoted = ['"', '\''].iter().find_map(|&q| value.strip_prefix(q)?.strip_suffix(q));
-        if let Some(i) = [SERVER, LOGIN, PASSWORD].iter().position(|k| *k == name.trim()) {
+        if let Some(i) = names.iter().position(|k| *k == name.trim()) {
             values[i] = Some(Zeroizing::new(quoted.unwrap_or(value).to_owned()));
         }
     }
@@ -137,7 +140,7 @@ mod tests {
     fn only_the_first_file_counts() {
         let dir = tempfile::tempdir().unwrap();
         let [here, settings] = ["here", "settings"].map(|d| dir.path().join(d));
-        let load = || EnvLogin::from(&first([here.clone(), settings.clone()]), |_| None).unwrap();
+        let load = || EnvLogin::from(&first([here.clone(), settings.clone()]).unwrap_or_default(), |_| None).unwrap();
         assert!(load().server.is_none());
         fs::write(&settings, "MT5_SERVER=B\nMT5_LOGIN=2\nMT5_PASSWORD=b\n").unwrap();
         assert_eq!((load().server.as_deref(), load().is_complete()), (Some("B"), true));

@@ -200,6 +200,7 @@ never contains texts, the interface translates the code.
 | `input` | invalid input or unknown symbol |
 | `busy` | already logged in, or a login is running |
 | `notFound` | server not in the directory |
+| `setup` | `connection.conf` with the connection parameters is missing, incomplete or unusable; nothing was sent |
 | `certificate` | certificate not confirmed; the password was not sent |
 | `auth` | login refused; no further attempt |
 | `timeout`, `network` | no answer, no connection |

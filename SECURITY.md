@@ -5,7 +5,7 @@ LumenView handles broker logins and can send orders. Please report a weakness pr
 **How:** open the "Security" tab of this repository and choose "Report a vulnerability". Only the maintainer sees the
 report. Say which version or commit you used, what happens and how to repeat it.
 
-**Never include** passwords, account numbers, access keys, the file `mcp-token` or unedited files from
+**Never include** passwords, account numbers, access keys, the files `connection.conf` and `mcp-token` or unedited files from
 `~/.config/lumenview`.
 
 Especially important:

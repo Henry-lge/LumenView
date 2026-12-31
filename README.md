@@ -37,6 +37,9 @@ The interface is in English, German can be chosen in the options.
 
 ## Build and start
 
+The connection to a broker also needs [connection parameters](#connection-parameters) that are not part of LumenView.
+The simulation below works without them.
+
 You need a current stable Rust, Node 22 or newer and once `rustup target add wasm32-unknown-unknown` for the Pine engine.
 On Debian and Ubuntu, the window also needs `libwebkit2gtk-4.1-dev`, `librsvg2-dev` and `libxdo-dev`. Plugins need
 `bubblewrap` and Python 3.
@@ -57,6 +60,32 @@ cargo run -p lumenview-desktop --example simulation
 
 The terminal shows the login. `cargo build --release -p lumenview` builds a version that opens in the browser instead of
 a window. Only this computer can reach it, with a link that works once.
+
+## Connection parameters
+
+**LumenView contains no credentials and no connection parameters. You have to provide your own.**
+
+To talk to a broker, the MT5 protocol needs two keys and a user agent, besides your account. They belong in a file that
+only you have:
+
+```bash
+mkdir -p ~/.config/lumenview
+cp connection.conf.example ~/.config/lumenview/connection.conf
+chmod 600 ~/.config/lumenview/connection.conf
+```
+
+| Name | Value |
+| --- | --- |
+| `MT5_CONNECTION_KEY` | key of the first exchange with the server, 64 hexadecimal digits |
+| `MT5_DIRECTORY_KEY` | key for the directory that knows the addresses of the servers, 64 hexadecimal digits |
+| `MT5_USER_AGENT` | user agent for that directory |
+
+Independent open-source projects such as [mtapi](https://github.com/voorz/mtapi) provide such parameters. LumenView is not
+affiliated with them and does not check their values. Please make sure yourself that you may use the parameters, and that
+the terms of your broker and of MetaQuotes allow it.
+
+LumenView reads the file at every login, so a change needs no restart. A `connection.conf` in the current folder comes
+before the one in `~/.config/lumenview`. Git ignores the file. Never commit it, and leave the template empty.
 
 ## Your data
 
@@ -96,9 +125,9 @@ How everything behaves in detail is in the [user guide](docs/guide.md), further 
 
 The connection to MetaTrader 5 in `crates/lv-mt5` was written anew from a written description of the protocol. That
 description was derived from an earlier port of [mtapi](https://github.com/voorz/mtapi) in this project and from own
-measurements. The fixed keys and the client identifier were taken from mtapi, as of commit `5fa9cb411aad`. The simulated
-server in `crates/sim` goes back to that port as well. mtapi in turn names the project MT5-Client-Reverse-Engineer as its
-reference.
+measurements. The simulated server in `crates/sim` goes back to that port as well. mtapi in turn names the project
+MT5-Client-Reverse-Engineer as its reference. The keys and the user agent of the protocol are not included, see
+[Connection parameters](#connection-parameters).
 
 ## License
 

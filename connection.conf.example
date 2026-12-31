@@ -1,0 +1,14 @@
+# LumenView contains no connection parameters. You have to provide your own.
+#
+# Copy this file to ~/.config/lumenview/connection.conf and fill in the copy.
+# Leave this template empty: it is part of the repository, your copy must
+# never be. The README says more under "Connection parameters".
+
+# Key of the first exchange with the server, 64 hexadecimal digits
+MT5_CONNECTION_KEY=
+
+# Key for the server directory, 64 hexadecimal digits
+MT5_DIRECTORY_KEY=
+
+# User-Agent for the server directory
+MT5_USER_AGENT=

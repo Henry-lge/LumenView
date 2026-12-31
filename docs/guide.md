@@ -21,6 +21,12 @@ link works once; `Ctrl+C` ends everything.
   zone for the time axis. The protocol does not say how far the server was from UTC in the past: if its clock fits the
   close of trading in New York, LumenView uses the daylight saving time there, otherwise today's distance.
 
+### Connection parameters
+
+Before the first login, `connection.conf` needs two keys and a user agent, which LumenView does not contain. The
+[README](../README.md#connection-parameters) says how. Without them, the search for a broker and the login say that they
+are missing. The simulation, which has its own invented key, works without the file.
+
 ### Automatic login
 
 If the current folder or `~/.config/lumenview` has a file `.env` with `MT5_SERVER`, `MT5_LOGIN` and `MT5_PASSWORD`

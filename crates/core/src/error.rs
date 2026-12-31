@@ -22,6 +22,9 @@ pub enum Error {
     /// Asks for [`crate::App::trust`]. The password was not sent.
     #[error("the certificate of {} is not confirmed", .0.server)]
     Certificate(Box<CertificateNotice>),
+    /// The user has to provide the connection parameters first.
+    #[error("the connection parameters are missing or unusable: {0}")]
+    Setup(String),
     #[error("the settings cannot be saved: {0}")]
     Store(#[from] io::Error),
     #[error(transparent)]
@@ -37,6 +40,7 @@ impl Error {
             Self::Busy | Self::Running => "busy",
             Self::LoggedOut | Self::Mt5(M::Closed) => "loggedOut",
             Self::Certificate(_) | Self::Mt5(M::CertificateRefused(_)) => "certificate",
+            Self::Setup(_) => "setup",
             Self::Mt5(M::ServerNotListed) => "notFound",
             // Hanging up is how servers refuse, too. Trying again could lock the account.
             Self::Mt5(M::LoginRefused | M::LoginDropped) => "auth",

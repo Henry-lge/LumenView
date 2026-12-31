@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::{SinkExt, StreamExt};
+use lv_mt5::Key;
 use lv_mt5::model::Timeframe;
 use lv_mt5::wire::{
     AccountRecord, BarQuestion, ClientFrame, DealRecord, HistoryQuestion, LoginForm, PositionRecord, QuoteRecord,
     ServerFrame, SymbolRecord, Symbols, TermsRecord, TradeRequest, command, key_answer, read_subscription,
     read_terms_question, write_quotes, write_terms,
 };
-use lv_mt5::{Access, Address, Key, Place, Zeroizing};
 use rustls::ServerConfig;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio::net::{TcpListener, TcpStream};
@@ -36,11 +36,8 @@ pub use protocol::{ListLayout, action, kind, units};
 
 const SESSION_KEY: Key = Key::new([0x42; 32]);
 
-/// The key that clients use for the first message unless they are told another.
-fn first_key() -> Key {
-    let nowhere = Place::Fixed(Address::parse("localhost").expect("this is an address"));
-    Access::new("", 0, Zeroizing::default(), nowhere, Arc::new(|_| false)).connection_key.clone()
-}
+/// Clients have to use this key for the first message. It is invented.
+pub const CONNECTION_KEY: Key = Key::new([0x24; 32]);
 
 #[derive(Debug, Clone)]
 pub struct Symbol {
@@ -535,7 +532,6 @@ async fn serve(shared: Arc<Shared>, tcp: TcpStream) -> Option<()> {
         due: HashMap::new(),
         books: BTreeMap::new(),
     };
-    let first_key = first_key();
     let mut tick = tokio::time::interval(conn.shared.config.tick_every);
     // Late answers to orders. Everything else goes on meanwhile.
     let mut held: VecDeque<(Instant, Vec<Answer>)> = VecDeque::new();
@@ -544,7 +540,7 @@ async fn serve(shared: Arc<Shared>, tcp: TcpStream) -> Option<()> {
         let answers = tokio::select! {
             message = socket.next() => match message?.ok()? {
                 Message::Binary(b) => {
-                    let answers = conn.handle(&first_key, &b)?;
+                    let answers = conn.handle(&CONNECTION_KEY, &b)?;
                     let late = conn.shared.book.lock().unwrap().rules.late;
                     if !late.is_zero() && answers.iter().any(|a| a.0 == command::TRADE) {
                         held.push_back((Instant::now() + late, answers));
@@ -581,7 +577,7 @@ async fn serve(shared: Arc<Shared>, tcp: TcpStream) -> Option<()> {
                 let more = 1.0 + 0.5 * prices::noise(conn.ticks as i64 + unix_now());
                 tokio::time::sleep(conn.shared.config.latency.mul_f64(more)).await;
             }
-            let key = if command == command::KEY_EXCHANGE { &first_key } else { &SESSION_KEY };
+            let key = if command == command::KEY_EXCHANGE { &CONNECTION_KEY } else { &SESSION_KEY };
             let unreadable = command == book::NOISE;
             let mut packet = ServerFrame { command, code, body }.seal(key);
             if unreadable {

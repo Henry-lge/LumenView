@@ -30,7 +30,7 @@ cd web && npm run check && npm test
 - Texts of the interface exist in German and English, see [docs/appearance-and-texts.md](docs/appearance-and-texts.md).
 - A change to orders needs a test with the simulated server (`crates/sim`).
 - A change that users notice gets a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
-- No account numbers, passwords, server recordings or screenshots of a real account, neither in code nor in issues.
+- No account numbers, passwords, values from `connection.conf`, server recordings or screenshots of a real account, neither in code nor in issues.
 - No code from projects whose license does not fit MIT, for example GPL or AGPL. New third-party code belongs in
   [NOTICE.md](NOTICE.md).
 

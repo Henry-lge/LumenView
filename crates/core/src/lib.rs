@@ -5,6 +5,7 @@ mod api;
 mod app;
 mod candles;
 mod clock;
+mod connection;
 mod depth;
 pub mod diagnosis;
 pub mod dotenv;
@@ -22,6 +23,7 @@ mod trading;
 
 pub use app::{App, Broker, KEEP_DEPTH, KnownAccount, Options, Phase, Simulator, State, SymbolInfo};
 pub use candles::Bar;
+pub use connection::Connection;
 pub use dotenv::EnvLogin;
 pub use error::{CertificateNotice, Error, Result};
 pub use folder::{config_dir, move_config_dir};

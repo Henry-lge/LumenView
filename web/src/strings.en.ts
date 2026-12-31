@@ -647,6 +647,7 @@ export const en: typeof de = {
     input: 'Please check what you entered.',
     busy: 'A login is already running.',
     notFound: 'This server is not in the directory.',
+    setup: 'The connection parameters are missing or unusable. Copy connection.conf.example to ~/.config/lumenview/connection.conf and fill in all three values there. The README says more under “Connection parameters”.',
     certificate: 'The server’s certificate is not confirmed.',
     auth: 'The server rejected the login. Check account number, password and server.',
     timeout: 'The server does not answer. Try again later.',

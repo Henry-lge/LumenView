@@ -1,10 +1,10 @@
 use std::io::Write;
 use std::sync::Arc;
 
-use lumenview_core::EnvLogin;
+use lumenview_core::{Connection, EnvLogin};
 use lv_mt5::model::{Account, AccountKind, MarginMode, NewOrder, OrderPrice, Outcome, Side, Timeframe, Verdict};
 use lv_mt5::transport::Address;
-use lv_mt5::{Access, CertificateDecision, CertificateFacts, Directory, Error, Event, Observer, Place, Terminal};
+use lv_mt5::{Access, CertificateDecision, CertificateFacts, Error, Event, Observer, Place, Terminal};
 use zeroize::Zeroizing;
 
 use crate::{Flags, Result, clock, now};
@@ -54,12 +54,13 @@ pub async fn connect_with(
     if flags.any_certificate {
         println!("WARNING: the certificate of the server is not checked. Only use this with a demo account.");
     }
+    let connection = Connection::load()?;
     let (login, password) = credentials(env)?;
     let place = match &flags.host {
         Some(address) => Place::Fixed(Address::parse(address)?),
-        None => Place::Directory(Directory::new()?),
+        None => Place::Directory(connection.directory()?),
     };
-    let access = Access { observer, ..Access::new(server, login, password, place, verify(flags)) };
+    let access = Access { observer, ..Access::new(server, login, password, place, connection.key(), verify(flags)) };
     match Terminal::open(access, Arc::new(events)).await {
         Ok(client) => {
             println!("[ok] Login");

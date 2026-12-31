@@ -1,7 +1,8 @@
 use std::time::Duration;
 
+use lumenview_core::Connection;
+use lv_mt5::Roots;
 use lv_mt5::transport::{Address, check_address};
-use lv_mt5::{Directory, Roots};
 
 use crate::{Flags, Result};
 
@@ -9,7 +10,7 @@ const LIMIT: Duration = Duration::from_secs(15);
 
 pub async fn search(flags: &Flags) -> Result {
     let [query] = &flags.names[..] else { return Err("name exactly one broker".into()) };
-    let found = Directory::new()?.search(query).await?;
+    let found = Connection::load()?.directory()?.search(query).await?;
     if found.is_empty() {
         return Err(format!("no broker found for {query:?}").into());
     }
@@ -29,7 +30,7 @@ pub async fn reach(flags: &Flags) -> Result {
     if flags.names.is_empty() {
         return Err("name at least one server".into());
     }
-    let directory = Directory::new()?;
+    let directory = Connection::load()?.directory()?;
     let mut reachable = 0;
     for name in &flags.names {
         println!("\n{name}");

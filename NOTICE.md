@@ -4,7 +4,7 @@ LumenView itself is under the [MIT License](LICENSE). These parts have their own
 
 | Part | Where | License |
 | --- | --- | --- |
-| [mtapi](https://github.com/voorz/mtapi), ported from Go to Rust | `crates/sim`, and the fixed values in `crates/lv-mt5/src/defaults.rs` | MIT, [text](crates/sim/LICENSE-mtapi) |
+| [mtapi](https://github.com/voorz/mtapi), ported from Go to Rust | `crates/sim` | MIT, [text](crates/sim/LICENSE-mtapi) |
 | [Opentern](https://github.com/ahaan-shah/opentern), the Pine engine, modified | `third_party/opentern` | MIT, [text](third_party/opentern/LICENSE), [changes](third_party/opentern/CHANGES.md) |
 | Pine libraries by TradingView, PineCoders and jdehorty, unchanged | `third_party/opentern/crates/pine/libs` | [MPL-2.0](https://mozilla.org/MPL/2.0/), [note](web/licenses/opentern-libs.txt) |
 | [Lucide](https://lucide.dev) icons | `web/src/icons.tsx` | ISC and MIT, [text](web/licenses/lucide.txt) |
@@ -13,6 +13,11 @@ LumenView itself is under the [MIT License](LICENSE). These parts have their own
 
 Rust and npm packages are not in this repository. The build collects the license texts of everything that ends up in the
 program, and the program shows them under "About LumenView". `deny.toml` lists the licenses that Rust packages may have.
+
+## Connection parameters
+
+LumenView contains no credentials and no connection parameters. You have to provide your own, see the
+[README](README.md#connection-parameters).
 
 ## Data
 
