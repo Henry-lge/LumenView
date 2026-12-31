@@ -43,6 +43,9 @@ export function minutesLeft(s: Scan, now: number): number | null {
   return Math.ceil(((now - s.began) / s.done) * (s.total - s.done) / 60_000)
 }
 
+/** The broker's list often begins with symbols that answer quickly, so the first half promises too much. */
+export const isEarly = (s: Scan) => 2 * s.done < s.total
+
 export const scanned = ['M5', 'M15', 'M30', 'H1', 'H4', 'D1'] as const satisfies readonly Timeframe[]
 export type Scanned = (typeof scanned)[number]
 export const trends = ['any', 'bullish', 'bearish', 'ranging'] as const

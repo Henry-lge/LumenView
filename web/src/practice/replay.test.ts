@@ -199,3 +199,27 @@ test('a doubt about the way stays until it was read', async () => {
     Object.assign(all, { M1: m1, M15: m15 })
   }
 })
+
+test('a random jump tells that it is loading, also from another moment', async () => {
+  const { replay } = await setup()
+  // It wants a month of days.
+  const short = replay.random()
+  assert.deepEqual([replay.state.value.phase, replay.state.value.note], ['on', 'loading'])
+  await short
+  assert.equal(replay.state.value.note, 'noData')
+  const months = Array.from({ length: 60 }, (_, i): Bar => ({ ...all.D1![0]!, time: monday + (i - 55) * day }))
+  const { D1 } = all
+  all.D1 = months
+  try {
+    const { replay } = await setup()
+    const notes = new Set<unknown>()
+    replay.state.subscribe(() => notes.add(replay.state.value.note))
+    await replay.random()
+    assert.ok(notes.has('loading'))
+    assert.notEqual(replay.state.value.note, 'loading')
+    assert.equal(replay.state.value.phase, 'on')
+    assert.ok(replay.state.value.at >= monday)
+  } finally {
+    all.D1 = D1
+  }
+})

@@ -10,7 +10,7 @@ import { Icon } from '../icons'
 import { useCell } from '../live'
 import { venue } from '../practice/venue'
 import type { WatchlistStore } from '../watchlists/store'
-import { averages, type Finding, minutesLeft, noFilter, pathOf, resultsOf, type Scope, type Screen, scanned, signalOf, signals, type Sort, symbolsIn, trends } from './filter'
+import { averages, type Finding, isEarly, minutesLeft, noFilter, pathOf, resultsOf, type Scope, type Screen, scanned, signalOf, signals, type Sort, symbolsIn, trends } from './filter'
 import { isOver, scans } from './store'
 import { w } from './words'
 
@@ -67,7 +67,7 @@ export function Screener({ desk, symbols, watchlists, active, state, onSelect }:
         </span>
       </div>
       {running && <progress max={scan.total} value={scan.done} aria-label={w.title} />}
-      {left !== null && <p className="left">{w.left(left)}</p>}
+      {left !== null && <p className="left">{w.left(left, isEarly(scan))}</p>}
       {past && <p className="hint note">{w.past}</p>}
       {(failed || !wanted.length || w.states[scan.state] || (scan.timeframe && scan.timeframe !== screen.timeframe)) && (
         <p className={`hint note${failed || scan.state === 'failed' || scan.state === 'waiting' ? ' warn' : ''}`}>

@@ -29,8 +29,8 @@ export interface ReplayState {
   step: Pace | null
   /** What a step really is right now. */
   used: Pace
-  /** 'coarser': no candles as small as wanted from that time. 'noTicks': none were recorded there, so candles go on. */
-  note: null | 'coarser' | 'noTicks' | 'present' | 'noData' | 'notNow' | 'failed' | 'unsure'
+  /** 'coarser': no candles as small as wanted from that time. 'noTicks': none were recorded there, so candles go on. 'loading': a random moment is searched while another one is shown. */
+  note: null | 'loading' | 'coarser' | 'noTicks' | 'present' | 'noData' | 'notNow' | 'failed' | 'unsure'
 }
 
 export const speeds = [0.5, 1, 2, 5, 10, 20] as const
@@ -370,7 +370,8 @@ export class Replay {
     this.busy = true
     const latest = Math.min(wanted, this.present())
     const to = exact ? latest : Math.floor(latest / 60) * 60
-    this.put({ playing: false, note: null })
+    // The end of a random jump, which stays told until the new moment is there.
+    this.put({ playing: false, note: this.state.value.note === 'loading' ? 'loading' : null })
     try {
       const { at } = this.state.value
       const before = this.past.findLastIndex((p) => p.at <= to)
@@ -407,7 +408,7 @@ export class Replay {
     const turn = ++this.turn
     this.busy = false
     // It may have interrupted a start.
-    this.put({ note: null, playing: false, phase: this.isOn() ? 'on' : 'loading' })
+    this.put({ playing: false, ...(this.isOn() ? { note: 'loading' } : { note: null, phase: 'loading' }) })
     // Looking for it can take a while.
     const none = (note: ReplayState['note']) => this.put({ note, ...(!this.isOn() && { phase: 'choosing' }) })
     try {

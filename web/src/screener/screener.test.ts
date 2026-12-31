@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Finding, matches, minutesLeft, noFilter, quietOnes, readScreen, resultsOf, type Scan, symbolsIn } from './filter'
+import { type Finding, isEarly, matches, minutesLeft, noFilter, quietOnes, readScreen, resultsOf, type Scan, symbolsIn } from './filter'
 import { ScanStore } from './store'
+import { w } from './words'
 
 const finding = (symbol: string, part: Partial<Finding> = {}): Finding => ({
   symbol, time: 0, at: 0, price: 1, change: null, rsi: 50, atr: null, volume: 1, trend: 'bullish', above: true, sweep: null, break: null, ...part,
@@ -25,6 +26,9 @@ test('the time that is left follows the pace so far', () => {
   assert.equal(minutesLeft(s, 1000 + 495_000), 38)
   assert.deepEqual([minutesLeft({ ...s, done: 9 }, 60_000), minutesLeft({ ...s, state: 'waiting' }, 60_000), minutesLeft({ ...s, state: 'done' }, 60_000)], [null, null, null])
   assert.equal(minutesLeft({ ...s, done: 1722 }, 1000 + 495_000), 1)
+  // The first half may hold the quick ones only.
+  assert.deepEqual([isEarly(s), isEarly({ ...s, done: 862 })], [true, false])
+  assert.deepEqual([w.left(32, true), w.left(65, false)], ['noch etwa 32 Min., kann länger werden', 'noch etwa 1 Std. 5 Min.'])
 })
 
 test('closed markets are left out, unknown values come last', () => {
