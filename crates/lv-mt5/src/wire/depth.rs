@@ -3,7 +3,12 @@
 use super::Malformed;
 use super::field::Reader;
 
-/// First state of a book.
+// The type looks like two bits: 1 for a full state, 2 for a time with
+// milliseconds. This fits everything measured, but is not certain.
+
+/// Change of a book at a full second, otherwise like [`STATE_CHANGE`].
+pub const STATE_CHANGE_ON_SECOND: u32 = 0;
+/// First state of a book. Probably also a [`STATE_CHECK`] at a full second.
 pub const STATE_FIRST: u32 = 1;
 /// Change of a book.
 pub const STATE_CHANGE: u32 = 2;
@@ -37,7 +42,8 @@ pub struct DepthRecord {
     pub time: u32,
     /// Milliseconds within the second.
     pub milliseconds: u32,
-    /// [`STATE_FIRST`], [`STATE_CHANGE`] or [`STATE_CHECK`].
+    /// [`STATE_FIRST`], [`STATE_CHANGE`], [`STATE_CHECK`] or
+    /// [`STATE_CHANGE_ON_SECOND`].
     pub state: u32,
     /// Without a known meaning; 2 with [`STATE_CHECK`].
     pub flags: u32,

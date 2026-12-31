@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 use lumenview_core::EnvLogin;
 use lv_mt5::model::{AccountKind, Instrument, Timeframe};
 use lv_mt5::wire::{
-    BarQuestion, BarRecord, DepthRecord, QuoteRecord, SIDE_ASK, SIDE_BID, SIDE_CLEAR, STATE_CHANGE, STATE_CHECK,
-    STATE_FIRST, command,
+    BarQuestion, BarRecord, DepthRecord, QuoteRecord, SIDE_ASK, SIDE_BID, SIDE_CLEAR, STATE_CHANGE,
+    STATE_CHANGE_ON_SECOND, STATE_CHECK, STATE_FIRST, command,
 };
 use lv_mt5::{DepthState, Event, Observer, Terminal};
 use tokio::sync::watch;
@@ -89,9 +89,10 @@ impl Observer for Tap {
     }
 }
 
-/// Also a change of a book, but with 0 milliseconds in its time. The kind seems
-/// to be made of two bits: 1 for a whole book, 2 for a time with milliseconds.
-pub(crate) const STATE_CHANGE_ON_THE_SECOND: u32 = 0;
+/// The server begins anew. Kind 1 without this is a comparison at a full second.
+pub(crate) fn begins(r: &DepthRecord) -> bool {
+    r.state == STATE_FIRST && r.levels.first().is_some_and(|l| l.side == SIDE_CLEAR)
+}
 
 /// Puts an order book together from its records, in raw numbers.
 #[derive(Default)]
@@ -113,16 +114,17 @@ impl Book {
 
     pub(crate) fn apply(&mut self, r: &DepthRecord) {
         let before = (self.state() == DepthState::Live).then(|| self.levels.clone());
+        let whole = matches!(r.state, STATE_FIRST | STATE_CHECK);
         let fits = match r.state {
-            STATE_FIRST | STATE_CHECK => {
+            _ if whole => {
                 self.levels.clear();
                 self.add(r) && self.levels.values().all(|amount| *amount > 0)
             }
-            STATE_CHANGE | STATE_CHANGE_ON_THE_SECOND => before.is_some() && self.add(r),
+            STATE_CHANGE | STATE_CHANGE_ON_SECOND => before.is_some() && self.add(r),
             _ => false,
         };
         let differs = before.is_some_and(|before| before != self.levels);
-        self.corrected += u32::from(fits && r.state == STATE_CHECK && differs);
+        self.corrected += u32::from(fits && whole && !begins(r) && differs);
         self.state = Some(if fits { DepthState::Live } else { DepthState::Unknown });
     }
 
@@ -158,7 +160,7 @@ fn kind(r: &DepthRecord) -> String {
     match r.state {
         STATE_FIRST => "Whole".into(),
         STATE_CHANGE => "Change".into(),
-        STATE_CHANGE_ON_THE_SECOND => "Change on the second".into(),
+        STATE_CHANGE_ON_SECOND => "Change on the second".into(),
         STATE_CHECK => "Check".into(),
         other => format!("Kind {other}"),
     }

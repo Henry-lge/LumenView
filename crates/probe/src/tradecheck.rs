@@ -958,7 +958,9 @@ impl Check {
         let corrected = look().await?.corrected - corrected;
         let books = follower.since(start);
         let changes: u32 = books.iter().map(|b| b.changes).sum();
-        let (anew, differs) = (books.iter().any(|b| b.anew), books.iter().any(|b| b.same == Some(false)));
+        let anew = books.iter().any(|b| b.anew);
+        // A new start may differ, as the market went on without being told.
+        let differs = books.iter().any(|b| !b.anew && b.same == Some(false));
         (self.say)(&format!(
             "  {} whole books after {changes} changes, begun anew: {anew}, corrected: {corrected}, not shown for {:.1} s",
             books.len(),

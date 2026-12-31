@@ -212,7 +212,12 @@ struct Kept {
 impl Kept {
     fn hear(&mut self, body: &[u8], now: Instant) {
         let settled = self.changed.is_none_or(|at| now.duration_since(at) >= ON_ITS_WAY);
-        let whole = |r: &wire::DepthRecord| r.state == wire::STATE_FIRST || r.state == wire::STATE_CHECK && settled;
+        let whole = |r: &wire::DepthRecord| match r.state {
+            // Only a new start clears the book first. Otherwise it is a comparison at a full second.
+            wire::STATE_FIRST => settled || r.levels.first().is_some_and(|l| l.side == wire::SIDE_CLEAR),
+            wire::STATE_CHECK => settled,
+            _ => false,
+        };
         // What cannot be read makes all books unknown, which the client does.
         for r in wire::DepthRecord::read_all(body).unwrap_or_default().iter().filter(|r| whole(r)) {
             self.wholes.insert(r.symbol, now);
@@ -511,6 +516,7 @@ mod tests {
         assert!(kept.holds(1, 0, at(49)) && !kept.holds(1, 0, at(50)));
         // Nor does one that was on its way when the list changed.
         hear(&mut kept, 1, wire::STATE_CHECK, 10);
+        hear(&mut kept, 1, wire::STATE_FIRST, 10);
         assert!(!kept.holds(1, 0, at(50)));
         // A change proves nothing, and neither does the book of another symbol.
         hear(&mut kept, 1, wire::STATE_CHANGE, 20);

@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::wire::{
-    DepthRecord, SIDE_ASK, SIDE_BID, SIDE_CLEAR, STATE_CHANGE, STATE_CHECK, STATE_FIRST,
+    DepthRecord, SIDE_ASK, SIDE_BID, SIDE_CLEAR, STATE_CHANGE, STATE_CHANGE_ON_SECOND, STATE_CHECK,
+    STATE_FIRST,
 };
 
 /// How far a book can be trusted.
@@ -69,12 +70,12 @@ impl Book {
     }
 
     pub(crate) fn apply(&mut self, record: &DepthRecord, received_at: i64) {
+        let starts_clean = record.levels.first().is_some_and(|l| l.side == SIDE_CLEAR);
         let done = match record.state {
-            STATE_FIRST => {
-                let starts_clean = record.levels.first().is_some_and(|l| l.side == SIDE_CLEAR);
-                starts_clean && self.replace(record)
-            }
-            STATE_CHECK => {
+            // A new start may differ from the levels kept until then.
+            STATE_FIRST if starts_clean => self.replace(record),
+            // Without the clearing level, the first type is a check at a full second.
+            STATE_FIRST | STATE_CHECK => {
                 let before = (self.state == Some(true)).then(|| {
                     (
                         std::mem::take(&mut self.asks),
@@ -89,7 +90,9 @@ impl Book {
                 done
             }
             // Without a certain state a change says nothing.
-            STATE_CHANGE => self.state == Some(true) && self.change(record),
+            STATE_CHANGE | STATE_CHANGE_ON_SECOND => {
+                self.state == Some(true) && self.change(record)
+            }
             _ => false,
         };
         self.state = Some(done);
@@ -286,5 +289,41 @@ mod tests {
             book.apply(&record(3, &[(1, 10, 8), (2, 9, 5)]), 0);
             assert_eq!(book.corrected, 1);
         }
+    }
+
+    #[test]
+    fn full_seconds_have_types_of_their_own() {
+        let mut book = Book::default();
+        // A change alone is no start.
+        book.apply(&record(0, &[(1, 10, 5)]), 0);
+        assert_eq!(book.state, Some(false));
+        book.apply(&record(1, &[(0, 0, 0), (1, 10, 5), (2, 9, 5)]), 0);
+        book.apply(&record(0, &[(1, 10, -2), (1, 11, 4), (2, 9, 0)]), 0);
+        assert_eq!(book.state, Some(true));
+        assert_eq!(book.asks, Levels::from([(10, 3), (11, 4)]));
+        assert!(book.bids.is_empty());
+
+        // A check that fits, then one that does not.
+        book.apply(&record(1, &[(1, 10, 3), (1, 11, 4)]), 0);
+        assert_eq!((book.state, book.corrected), (Some(true), 0));
+        book.apply(&record(1, &[(1, 10, 3)]), 0);
+        assert_eq!((book.state, book.corrected), (Some(true), 1));
+        assert_eq!(book.asks, Levels::from([(10, 3)]));
+
+        // A new start is not a correction.
+        book.apply(&record(1, &[(0, 0, 0), (1, 12, 1)]), 0);
+        assert_eq!((book.state, book.corrected), (Some(true), 1));
+
+        // Doubt stays doubt, and ends with a check.
+        book.apply(&record(0, &[(1, 50, 0)]), 0);
+        assert_eq!(book.state, Some(false));
+        book.apply(&record(0, &[(1, 12, 1)]), 0);
+        assert_eq!(book.state, Some(false));
+        book.apply(&record(1, &[(1, 12, 2)]), 0);
+        assert_eq!((book.state, book.corrected), (Some(true), 1));
+
+        // Other types stay unknown.
+        book.apply(&record(4, &[(1, 12, 1)]), 0);
+        assert_eq!(book.state, Some(false));
     }
 }
