@@ -214,6 +214,8 @@ pub async fn run(flags: &Flags, env: EnvLogin, whole: bool) -> Result {
         raw_depth: Some(follower.sink()),
         // Every change has to reach the server at once.
         depth_rest: Duration::ZERO,
+        // Measures how long a book is unknown without it.
+        keep_depth: None,
         ..Options::default()
     })?;
     let second = Options { simulator, diagnosis: Some(say.clone()), ..Options::default() };
@@ -1428,6 +1430,8 @@ mod tests {
             unreadable,
             raw_depth: Some(follower.sink()),
             depth_rest: Duration::ZERO,
+            // Measures how long a book is unknown without it.
+            keep_depth: None,
             ..Options::default()
         })
         .unwrap();

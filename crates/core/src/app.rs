@@ -101,7 +101,7 @@ pub struct Simulator {
     pub address: String,
 }
 
-/// A value for [`Options::keep_depth`]. Whole books were seen about every 31 s.
+/// The usual [`Options::keep_depth`]. Whole books were seen about every 31 s.
 pub const KEEP_DEPTH: Duration = Duration::from_secs(40);
 
 /// The default is a program that remembers nothing.
@@ -123,7 +123,7 @@ pub struct Options {
     /// together with the next change, if it rested for so long. Zero: at once.
     pub depth_rest: Duration,
     /// Shows the other books on while the list changes, but for so long at most
-    /// without a whole one. Off, as one of eight measured rounds had a gap. If
+    /// without a whole one. Measured with one broker, which goes on. If
     /// a server leaves something out, a book is wrong until it is told as a whole
     /// again, about 31 s, and so is its past. That happens once in a login: from
     /// then on every new list makes all books unknown, as without this option.
@@ -146,7 +146,7 @@ impl Default for Options {
             clock_settle: Duration::from_secs(60),
             depth_risk: None,
             depth_rest: Duration::from_secs(60),
-            keep_depth: None,
+            keep_depth: Some(KEEP_DEPTH),
             diagnosis: None,
             unreadable: None,
             raw_depth: None,
