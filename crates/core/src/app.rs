@@ -123,7 +123,7 @@ pub struct Options {
     /// together with the next change, if it rested for so long. Zero: at once.
     pub depth_rest: Duration,
     /// Shows the other books on while the list changes, but for so long at most
-    /// without a whole one. Only a measurement with one broker speaks for it. If
+    /// without a whole one. Off, as one of eight measured rounds had a gap. If
     /// a server leaves something out, a book is wrong until it is told as a whole
     /// again, about 31 s, and so is its past. That happens once in a login: from
     /// then on every new list makes all books unknown, as without this option.

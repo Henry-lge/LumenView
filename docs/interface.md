@@ -339,6 +339,10 @@ Measured on 2026-12-30 at a broker's demo server with EURUSD for four minutes. T
   not sent again before the next login. Otherwise every new connection could break of it, too.
 - A second command 22 with one more or one less symbol: in 4 of 4 rounds the changes of the symbol that stayed went on
   without a gap, and its next whole book was the same as what they had led to.
+- The same again on 2026-12-31 with the same broker: 3 of 4 rounds without a gap. In the other one the book
+  became uncertain after the list had changed, so two whole books in a row had nothing certain to be compared with. The
+  reason is not known. So `Options::keep_depth` stays off. One more round with it switched on showed the book all the
+  time, and nothing was corrected.
 - Not measured: the unit of the sizes, other symbols and brokers, an empty command 22, and what comes after an
   interruption.
 
