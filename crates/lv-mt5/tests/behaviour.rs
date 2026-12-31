@@ -1243,6 +1243,55 @@ async fn market_depth() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn depth_at_a_full_second() {
+    use lv_mt5::DepthState;
+    use lv_mt5::wire::{DepthLevel, DepthRecord};
+    let broker = Broker::new();
+    let (terminal, events) = open(&broker).await;
+    terminal.follow_depth(["EURUSD"]);
+    settle().await;
+    // Type, time, levels, then the wanted amounts of sellers and buyers.
+    type Step<'a> = (u32, (u32, u32), &'a [(u8, i64, i64)], &'a [i64], &'a [i64]);
+    let steps: [Step; 5] = [
+        (1, (5, 0), &[(0, 0, 0), (1, 11, 5), (2, 10, 6)], &[5], &[6]),
+        (2, (5, 900), &[(1, 11, 2)], &[7], &[6]),
+        (0, (6, 0), &[(1, 11, -3), (2, 10, 0), (2, 9, 8)], &[4], &[8]),
+        (2, (6, 40), &[(2, 9, 1)], &[4], &[9]),
+        (1, (7, 0), &[(1, 11, 4), (2, 9, 9)], &[4], &[9]),
+    ];
+    for (state, (time, milliseconds), levels, asks, bids) in steps {
+        let levels = levels.iter().map(|(side, price, amount)| DepthLevel {
+            side: *side,
+            price: *price,
+            amount: *amount,
+        });
+        let record = DepthRecord {
+            symbol: 1,
+            time,
+            milliseconds,
+            state,
+            flags: 0,
+            levels: levels.collect(),
+        };
+        broker.push(command::DEPTH, DepthRecord::write_all(&[record]));
+        settle().await;
+        let depth = terminal.depth("EURUSD").unwrap();
+        let amounts = |side: &[lv_mt5::Level]| side.iter().map(|l| l.amount).collect::<Vec<_>>();
+        assert_eq!((depth.state, depth.corrected), (DepthState::Live, 0));
+        assert_eq!(
+            depth.time,
+            Some(i64::from(time) * 1000 + i64::from(milliseconds))
+        );
+        assert_eq!(
+            (amounts(&depth.asks), amounts(&depth.bids)),
+            (asks.to_vec(), bids.to_vec())
+        );
+    }
+    let reports = events.count(|event| matches!(event, Event::Depth { .. }));
+    assert_eq!(reports, steps.len());
+}
+
+#[tokio::test(start_paused = true)]
 async fn books_can_outlive_a_new_list() {
     use lv_mt5::DepthState::{Live, Unknown, Waiting};
     use lv_mt5::wire::{DepthLevel, DepthRecord};

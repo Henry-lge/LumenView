@@ -18,7 +18,8 @@ pub(crate) use lists::{balance_of, comment};
 
 pub use cipher::Key;
 pub use depth::{
-    DepthLevel, DepthRecord, SIDE_ASK, SIDE_BID, SIDE_CLEAR, STATE_CHANGE, STATE_CHECK, STATE_FIRST,
+    DepthLevel, DepthRecord, SIDE_ASK, SIDE_BID, SIDE_CLEAR, STATE_CHANGE, STATE_CHANGE_ON_SECOND,
+    STATE_CHECK, STATE_FIRST,
 };
 pub use field::{Text, round_significant};
 pub use lists::{

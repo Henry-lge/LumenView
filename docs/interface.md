@@ -345,8 +345,9 @@ Measured on 2026-12-30 at a broker's demo server with EURUSD for four minutes. T
   the list) had no gap, and all 27 whole books fit exactly.
 - The recording shows the likely reason of the gap: 2 of 2062 changes had kind 0 instead of 2, one of them before the
   list changed at all. Exactly these two had 0 milliseconds in their time. Added like any other change they fit. So the
-  kind seems to be two bits, 1 for a whole book and 2 for a time with milliseconds. The connection does not know kind 0
-  yet and takes the book for unknown until the next whole one, about every 1000 changes.
+  kind seems to be two bits, 1 for a whole book and 2 for a time with milliseconds. All 34 books of kind 1 began
+  with a level that clears the book, and none of kind 3 did. A kind 1 without it was not seen and is taken for a
+  comparison at a full second.
 - Not measured: the unit of the sizes, other symbols and brokers, an empty command 22, and what comes after an
   interruption.
 

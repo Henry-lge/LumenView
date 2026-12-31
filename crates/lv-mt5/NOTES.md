@@ -1,7 +1,7 @@
 # Notes on this crate
 
 It was written from a description of the protocol, version 2 of 2026-12-30,
-the additions of the same day, and from nothing else. This file lists what the
+the additions of the same day and of 2026-12-31, and from nothing else. This file lists what the
 description left open.
 
 ## Keys
@@ -59,6 +59,12 @@ and `DirectoryIdentity` replace them. The test servers use invented ones.
   new client is opened.
 - **Books when the list of symbols changes** start anew by default. With
   `Access::keep_depth` those of symbols in both lists stay, within one connection.
+- **Types of depth records.** Type 0 was seen twice among 2062 changes at one broker
+  on 2026-12-31. It is a change whose time has no milliseconds. So the type is read
+  as two bits: 1 = full state, 2 = time with milliseconds. Not seen, but expected
+  from that: a check at a full second comes as type 1. A type 1 without the
+  clearing level is therefore taken as a check, one with it as a new start, which
+  never counts as a correction. Types above 3 make the book unknown.
 - **Raw questions** (`Terminal::ask_raw`) refuse every documented command that
   trades, logs in, subscribes or has no answer. Unknown numbers are sent.
 - **`current_price`** of a position follows the quotes; its `profit` is the last
