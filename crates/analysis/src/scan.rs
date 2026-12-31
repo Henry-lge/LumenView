@@ -286,7 +286,7 @@ pub fn examine(symbol: &str, all: &[Candle], tf: Timeframe, at: i64, reading: &R
         change: before.map(|b| 100.0 * (newest.close - b) / b),
         rsi: rsi(c, reading.rsi).last().copied().filter(|v| v.is_finite()),
         atr: last(&ranges).filter(|_| newest.close > 0.0).map(|v| 100.0 * v / newest.close),
-        volume: (usual > 0.0).then(|| last_closed.tick_volume as f64 / usual),
+        volume: (usual > 0.0).then_some(last_closed.tick_volume as f64 / usual),
         trend: found.state,
         above: average.map(|v| last_closed.close > v),
         sweep,
