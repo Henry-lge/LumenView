@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 project=$(pwd)
-# In a further working copy, .env is in the main one.
+# In a further working copy, .env and connection.conf are in the main one.
 if common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then project=$(dirname "$common"); fi
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 program=$HOME/.local/bin/lumenview-desktop
@@ -30,7 +30,7 @@ fi
 install -Dm755 target/release/lumenview-desktop "$program"
 install -Dm644 crates/desktop/icons/icon.png "$icon"
 mkdir -p "$(dirname "$entry")"
-# Path is the folder where the program looks for .env.
+# Path is the folder where the program looks for .env and connection.conf.
 cat > "$entry" <<EOF
 [Desktop Entry]
 Type=Application

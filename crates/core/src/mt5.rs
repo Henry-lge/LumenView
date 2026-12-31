@@ -15,7 +15,12 @@ pub use lv_mt5::model::{
     Verdict,
 };
 pub use lv_mt5::transport::Address;
-pub use lv_mt5::{Access, CertificateFacts, Company, DepthState, Directory, Error, Place, Result, Roots, wire};
+pub use lv_mt5::{
+    Access, CertificateFacts, Company, DepthState, Directory, DirectoryIdentity, Error, Key, Place, Result, Roots, wire,
+};
+
+/// Key of the first exchange with a simulator, invented. `crates/sim` has the same.
+pub const SIMULATOR_KEY: Key = Key::new([0x24; 32]);
 
 /// Codes of the server that need a name here.
 pub mod code {

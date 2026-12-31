@@ -139,8 +139,7 @@ fn network_access(place: Place, roots: Roots, accept: bool) -> (Access, Seen) {
         accept
     });
     let password = Zeroizing::new(PASSWORD.to_string());
-    let mut access = Access::new(SERVER, ACCOUNT, password, place, decide);
-    access.connection_key = connection_key();
+    let mut access = Access::new(SERVER, ACCOUNT, password, place, connection_key(), decide);
     access.roots = roots;
     (access, seen)
 }

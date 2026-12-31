@@ -14,6 +14,7 @@ use zeroize::Zeroizing;
 
 use crate::candles::{Bar, CLOCK_HEADROOM, Forming, Source, Tick, history};
 use crate::clock::{self, Clock};
+use crate::connection::Connection;
 use crate::depth::Depths;
 use crate::diagnosis;
 use crate::dotenv::EnvLogin;
@@ -109,6 +110,8 @@ pub const KEEP_DEPTH: Duration = Duration::from_secs(40);
 pub struct Options {
     pub config_dir: Option<PathBuf>,
     pub simulator: Option<Simulator>,
+    /// Another file than the usual ones for the connection parameters, for tests.
+    pub connection: Option<PathBuf>,
     pub roots: Roots,
     /// How often candles are compared with the server.
     pub sync_interval: Duration,
@@ -141,6 +144,7 @@ impl Default for Options {
         Self {
             config_dir: None,
             simulator: None,
+            connection: None,
             roots: Roots::default(),
             sync_interval: Duration::from_secs(10),
             clock_settle: Duration::from_secs(60),
@@ -244,7 +248,8 @@ pub(crate) struct Inner {
     pub gate: OnceLock<Arc<dyn Gate>>,
     pub diagnosis: Option<diagnosis::Sink>,
     key: AccountKey,
-    directory: Directory,
+    /// Remembers what it found, as long as the parameters stay the same.
+    directory: Mutex<Option<(Connection, Directory)>>,
     shared: Mutex<Shared>,
     /// Held as long as the program runs.
     _lock: Option<File>,
@@ -307,7 +312,7 @@ impl App {
             gate: OnceLock::new(),
             diagnosis,
             key,
-            directory: Directory::new()?,
+            directory: Mutex::default(),
             shared: Mutex::new(shared),
             _lock: lock,
         })))
@@ -323,6 +328,18 @@ impl App {
         self.0.shared.lock().unwrap()
     }
 
+    /// Reads the file every time, so that nobody has to restart the program after
+    /// filling it in.
+    fn directory(&self) -> Result<(Connection, Directory)> {
+        let now = self.0.options.connection.as_deref().map_or_else(Connection::load, Connection::from)?;
+        let mut kept = self.0.directory.lock().unwrap();
+        if let Some(same) = kept.as_ref().filter(|(connection, _)| *connection == now) {
+            return Ok(same.clone());
+        }
+        let directory = now.directory()?;
+        Ok(kept.insert((now, directory)).clone())
+    }
+
     /// Finds brokers and their server names.
     pub async fn search(&self, query: &str) -> Result<Vec<Broker>> {
         let query = query.trim();
@@ -334,7 +351,7 @@ impl App {
             let broker = Broker { company: "Simulation (erfundene Kurse)".into(), servers: vec![sim.server.clone()] };
             return Ok(if found { vec![broker] } else { vec![] });
         }
-        let found = self.0.directory.search(query).await?;
+        let found = self.directory()?.1.search(query).await?;
         let names = |b: mt5::Company| b.servers.into_iter().map(|s| s.name).collect();
         Ok(found.into_iter().map(|mut b| Broker { company: std::mem::take(&mut b.name), servers: names(b) }).collect())
     }
@@ -419,9 +436,18 @@ impl App {
             let mut shared = self.shared();
             shared.next_id()
         };
-        let place = match &self.0.options.simulator {
-            Some(sim) => mt5::Address::parse(&sim.address).map(Place::Fixed),
-            None => Ok(Place::Directory(self.0.directory.clone())),
+        let target = match &self.0.options.simulator {
+            Some(sim) => {
+                mt5::Address::parse(&sim.address).map(|a| (Place::Fixed(a), mt5::SIMULATOR_KEY)).map_err(Error::from)
+            }
+            None => self.directory().map(|(connection, directory)| (Place::Directory(directory), connection.key())),
+        };
+        let (place, key) = match target {
+            Ok(target) => target,
+            Err(e) => {
+                self.shared().set_phase(Phase::LoggedOut, Some(e.code()));
+                return Err(e);
+            }
         };
         let weak = Arc::downgrade(&self.0);
         let server = c.server.clone();
@@ -433,7 +459,7 @@ impl App {
         let sink = self.0.diagnosis.clone();
         let weak = Arc::downgrade(&self.0);
         let connect = async {
-            let mut access = mt5::Access::new(c.server.clone(), c.login, c.password, place?, verify);
+            let mut access = mt5::Access::new(c.server.clone(), c.login, c.password, place, key, verify);
             access.roots = self.0.options.roots.clone();
             if self.0.options.simulator.is_some() {
                 // Nobody locks an account here, however often it logs in.

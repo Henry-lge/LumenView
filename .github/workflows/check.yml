@@ -42,6 +42,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown && rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Parameters that somebody filled in must not be in the repository.
+      - run: '! git ls-files | grep -E "(^|/)connection\.conf" | grep -vx connection.conf.example'
       - run: cargo fmt --all --check
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
       # The program only needs the folder of the interface to exist.

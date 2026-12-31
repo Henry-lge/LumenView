@@ -16,4 +16,5 @@ There is no release yet. The state of `main` is 0.1.0, with:
 - journal, alarms and account rules
 - Python plugins in a sandbox, and a marketplace
 - access for an AI over MCP
+- connection parameters in a file `connection.conf` that everybody fills in, none are included
 - market depth of the broker, so far only for an AI and over the interface of the core

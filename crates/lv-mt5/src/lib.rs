@@ -10,9 +10,8 @@
 //!
 //! # Keys
 //! The protocol needs one key to connect, and the directory needs another key
-//! and an identifier. All three have defaults in one module. To use others, set
-//! [`Access::connection_key`] or pass a [`DirectoryIdentity`] to
-//! [`Directory::with_endpoint`].
+//! and an identifier. This crate contains none of them. The caller passes them
+//! to [`Access::new`] and, as a [`DirectoryIdentity`], to [`Directory::new`].
 //!
 //! # Trading
 //! An error from a trading function means that nothing was sent. Once something
@@ -23,7 +22,6 @@
 mod book;
 mod calendar;
 mod certificate;
-mod defaults;
 mod directory;
 mod error;
 mod ledger;

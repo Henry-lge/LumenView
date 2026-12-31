@@ -11,7 +11,7 @@ export type Phase = 'loggedOut' | 'connecting' | 'online' | 'reconnecting' | 'fa
 /** 'session' and 'program' come from this page, the others from the core. */
 export type ErrorCode =
   | 'input' | 'busy' | 'notFound' | 'certificate' | 'auth' | 'timeout' | 'network' | 'loggedOut'
-  | 'session' | 'program'
+  | 'setup' | 'session' | 'program'
 
 export interface State {
   phase: Phase

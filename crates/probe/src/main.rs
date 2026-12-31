@@ -64,7 +64,8 @@ Options:
                                 trade-check: the log, otherwise broker-test.txt
 
 Account number and password are asked for or read from MT5_LOGIN and MT5_PASSWORD, also from the
-file .env in the current folder. They cannot be given as arguments.
+file .env in the current folder. They cannot be given as arguments. The connection parameters come from
+connection.conf, in the current folder or in the one for settings.
 ";
 
 pub struct Flags {
@@ -195,7 +196,7 @@ async fn simulated(sim: &mt5_sim::Server) -> lv_mt5::Terminal {
     use std::sync::Arc;
     let place = lv_mt5::Place::Fixed(lv_mt5::transport::Address::parse(&sim.addr()).unwrap());
     let password = String::from("simulation").into();
-    let access = lv_mt5::Access::new("Sim-Demo", 1000, password, place, Arc::new(|_| true));
+    let access = lv_mt5::Access::new("Sim-Demo", 1000, password, place, mt5_sim::CONNECTION_KEY, Arc::new(|_| true));
     lv_mt5::Terminal::open(access, Arc::new(|_| {})).await.unwrap()
 }
 

@@ -20,8 +20,8 @@ const LARGEST_ANSWER: usize = 16 * 1024 * 1024;
 
 /// What the directory wants to see from its callers.
 ///
-/// The default holds the usual values. Neither shows up in a message or in
-/// debug output.
+/// This crate has no values for it. Neither shows up in a message or in debug
+/// output.
 #[derive(Clone)]
 pub struct DirectoryIdentity {
     /// Key for the signature of a request.
@@ -73,12 +73,12 @@ impl Directory {
     /// Address of the public directory.
     pub const ENDPOINT: &str = "https://updates.metaquotes.net/public/mt5/network";
 
-    /// Uses the public directory with the usual identity.
-    pub fn new() -> Result<Self> {
-        Self::with_endpoint(DirectoryIdentity::default(), Self::ENDPOINT, &Roots::Public)
+    /// Uses the public directory.
+    pub fn new(identity: DirectoryIdentity) -> Result<Self> {
+        Self::with_endpoint(identity, Self::ENDPOINT, &Roots::Public)
     }
 
-    /// Uses another identity or endpoint. [`Directory::ENDPOINT`] is the usual one.
+    /// Uses another endpoint. [`Directory::ENDPOINT`] is the usual one.
     pub fn with_endpoint(
         identity: DirectoryIdentity,
         endpoint: &str,
@@ -307,13 +307,6 @@ mod tests {
             signature(&base_string("Example Broker"), &key),
             "c502c846b3d2d94a15f49ab88e4a318d"
         );
-    }
-
-    #[test]
-    fn signs_with_the_usual_key() {
-        let key = DirectoryIdentity::default().key;
-        let base = base_string("Example Broker");
-        assert_eq!(signature(&base, &key), "00000000000000000000000000000000");
     }
 
     #[test]

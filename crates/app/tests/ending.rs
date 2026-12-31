@@ -15,7 +15,7 @@ use lumenview_archive::Archive;
 use lumenview_core::{App, Options, Simulator};
 use lumenview_feeds::capital::Address;
 use lumenview_feeds::{Hub, Id, Locked, Secret, Vault};
-use lv_mt5::{Directory, DirectoryIdentity, Roots};
+use lv_mt5::{Directory, DirectoryIdentity, Key, Roots};
 use mt5_sim::{Config, LoginMode, Server as Broker};
 use tokio::runtime::{Builder, Runtime};
 
@@ -117,8 +117,8 @@ fn neither_does_a_connection_that_is_open_or_comes_back() {
 fn neither_does_a_search_for_a_broker_that_nobody_answers() {
     let _one = alone();
     let ((address, hears), runtime) = (silent(), runtime());
-    let directory =
-        Directory::with_endpoint(DirectoryIdentity::default(), &format!("https://{address}/"), &Roots::Public).unwrap();
+    let identity = DirectoryIdentity { key: Key::new([1; 32]), user_agent: "Invented/1.0".into() };
+    let directory = Directory::with_endpoint(identity, &format!("https://{address}/"), &Roots::Public).unwrap();
     runtime.spawn(async move { directory.search("Broker").await.map(|_| ()) });
     hears.recv_timeout(Duration::from_secs(10)).unwrap();
     ends("a search", runtime, None);

@@ -373,3 +373,14 @@ async fn a_known_account_only_needs_its_password() {
     assert_eq!(app.known_accounts(), []);
     assert!(!fs::read_to_string(s.dir.path().join("settings.json")).unwrap().contains(&LOGIN.to_string()));
 }
+
+#[tokio::test]
+async fn without_connection_parameters_it_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let connection = Some(dir.path().join("connection.conf"));
+    let app = App::new(Options { connection, ..Options::default() }).unwrap();
+    assert_eq!(app.search("Broker").await.unwrap_err().code(), "setup");
+    assert_eq!(try_login(&app, PASSWORD).await.unwrap_err().code(), "setup");
+    let state = app.state();
+    assert_eq!((state.phase, state.error), (Phase::LoggedOut, Some("setup")));
+}

@@ -3,6 +3,8 @@
 /tradingui
 
 # Credentials
+connection.conf*
+!/connection.conf.example
 .env
 .env.*
 !.env.example

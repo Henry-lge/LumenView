@@ -204,21 +204,3 @@ impl LoginForm {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn key_question_with_the_usual_key() {
-        let mut question = key_question();
-        question.salt = [0x11, 0x22];
-        let packet = question.seal(&crate::defaults::CONNECTION_KEY);
-        let want = concat!(
-            "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-            "00000000000000000000000000000000000000000000000000000000000000000000000000000000",
-            "0000000000000000",
-        );
-        assert_eq!(crate::certificate::hex(&packet), want);
-    }
-}

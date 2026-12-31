@@ -8,6 +8,9 @@ mt5probe reach MetaQuotes-Demo            # connection and certificate, without 
 mt5probe login --server <server name>     # log in and read data, without an order
 ```
 
+It needs the [connection parameters](../../README.md#connection-parameters) in `connection.conf`, in the current folder or in
+`~/.config/lumenview`.
+
 Account number and password are asked for and not saved, or come from `MT5_LOGIN` and `MT5_PASSWORD`, also from `.env` in
 the current folder. `MT5_SERVER` replaces `--server`.
 

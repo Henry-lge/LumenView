@@ -651,6 +651,7 @@ export const de = {
     input: 'Bitte prüfe die Angaben.',
     busy: 'Es läuft schon eine Anmeldung.',
     notFound: 'Dieser Server steht nicht im Verzeichnis.',
+    setup: 'Die Verbindungsparameter fehlen oder sind unbrauchbar. Kopiere connection.conf.example nach ~/.config/lumenview/connection.conf und trage dort alle drei Werte ein. Mehr dazu steht in der README unter „Connection parameters“.',
     certificate: 'Das Zertifikat des Servers ist nicht bestätigt.',
     auth: 'Der Server hat die Anmeldung abgelehnt. Prüfe Kontonummer, Passwort und Server.',
     timeout: 'Der Server antwortet nicht. Versuche es später noch einmal.',
