@@ -287,8 +287,10 @@ DepthMoment: { "at", "time", "known", "bids", "asks" }
 - `time` is the server's clock. `receivedAt` and `at` are UTC by the clock of this computer. All are Unix milliseconds.
 - `corrected`: how often a whole book was different from what the changes had led to.
 - The core subscribes to what all connections and the AI want together. When that set changes, the symbols that stay are
-  `unknown` for a moment, because nobody has measured what a server does with a second subscription. As long as somebody
-  else still watches the same, nothing changes.
+  `unknown` until their next whole book. As long as somebody else still watches the same, nothing changes, and a symbol
+  that nobody watches any more only leaves together with the next change.
+- With `Options::keep_depth` (off) the symbols that stay are `live` meanwhile, for 40 seconds at most without a whole
+  book. If a whole book then turns out to be different, the option has no effect until the next login.
 - History: every entry holds until the next one, and the same book does not come twice. `known: false` is a gap, and its
   `time` is derived from `at`. There is at most one hour, the last certain book of every second and the best 50 levels
   on each side, only in memory and only as long as somebody watches the symbol. To read on, pass your last `at` as
@@ -335,8 +337,10 @@ Measured on 2026-12-30 at a broker's demo server with EURUSD for four minutes. T
   unknown, and so does the end of the connection.
 - If the connection breaks within 35 seconds after command 22 and it was not this program that ended it, the command is
   not sent again before the next login. Otherwise every new connection could break of it, too.
-- Not measured: the unit of the sizes, other symbols and brokers, whether a second command 22 (also an empty one)
-  replaces the list, and what comes after an interruption.
+- A second command 22 with one more or one less symbol: in 4 of 4 rounds the changes of the symbol that stayed went on
+  without a gap, and its next whole book was the same as what they had led to.
+- Not measured: the unit of the sizes, other symbols and brokers, an empty command 22, and what comes after an
+  interruption.
 
 ### Positions and orders
 

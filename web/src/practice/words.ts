@@ -59,6 +59,7 @@ export const practice = pick({
     date: 'Zeitpunkt in der Zeit des Brokers', go: 'Dorthin', random: 'Zufall', randomHint: 'An einer zufälligen Stelle beginnen',
     leave: (account: string) => `Beenden, zurück zum ${account}`,
     notes: {
+      loading: 'Suche eine zufällige Stelle …',
       coarser: 'So kleine Kerzen hat der Broker für diese Zeit nicht, die Schritte sind größer.',
       noTicks: 'Hier hat LumenView keine Ticks aufgezeichnet. Das Replay läuft mit Kerzen weiter.',
       present: 'Die Gegenwart ist erreicht.',
@@ -143,6 +144,7 @@ export const practice = pick({
     date: 'Moment in the broker’s time', go: 'Go there', random: 'Random', randomHint: 'Begin at a random place',
     leave: (account: string) => `End, back to: ${account}`,
     notes: {
+      loading: 'Looking for a random moment …',
       coarser: 'The broker has no candles this small for that time, so the steps are larger.',
       noTicks: 'LumenView recorded no ticks here. The replay goes on with candles.',
       present: 'The present has been reached.',

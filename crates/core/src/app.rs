@@ -101,6 +101,9 @@ pub struct Simulator {
     pub address: String,
 }
 
+/// A value for [`Options::keep_depth`]. Whole books were seen about every 31 s.
+pub const KEEP_DEPTH: Duration = Duration::from_secs(40);
+
 /// The default is a program that remembers nothing.
 #[derive(Clone)]
 pub struct Options {
@@ -116,13 +119,15 @@ pub struct Options {
     pub depth_risk: Option<Duration>,
     /// How long the server goes on telling an order book that nobody looks at
     /// any more. Every new list makes all books unknown until they are told
-    /// again as a whole, so it changes as rarely as possible.
+    /// again as a whole. So while others are looked at, such a book only leaves
+    /// together with the next change, if it rested for so long. Zero: at once.
     pub depth_rest: Duration,
-    /// Shows the other books on while the list changes. Only a measurement
-    /// with one broker speaks for it. If a server leaves something out, a book
-    /// is wrong until it is told as a whole again, about 31 s, and so is its
-    /// past. If a server stops telling a book, the last state stays for good.
-    pub keep_depth: bool,
+    /// Shows the other books on while the list changes, but for so long at most
+    /// without a whole one. Only a measurement with one broker speaks for it. If
+    /// a server leaves something out, a book is wrong until it is told as a whole
+    /// again, about 31 s, and so is its past. That happens once in a login: from
+    /// then on every new list makes all books unknown, as without this option.
+    pub keep_depth: Option<Duration>,
     /// Gets the diagnosis instead of the file in `config_dir`.
     pub diagnosis: Option<diagnosis::Sink>,
     /// Only for measuring. The program itself keeps no raw data.
@@ -140,8 +145,8 @@ impl Default for Options {
             sync_interval: Duration::from_secs(10),
             clock_settle: Duration::from_secs(60),
             depth_risk: None,
-            depth_rest: Duration::from_secs(600),
-            keep_depth: false,
+            depth_rest: Duration::from_secs(60),
+            keep_depth: None,
             diagnosis: None,
             unreadable: None,
             raw_depth: None,
@@ -434,7 +439,6 @@ impl App {
                 // Nobody locks an account here, however often it logs in.
                 access.longest_pause = Duration::from_secs(2);
             }
-            access.keep_depth = self.0.options.keep_depth;
             access.depth_blame = self.0.options.depth_risk.unwrap_or(access.depth_blame);
             if let Some(sink) = sink {
                 access.observer = Some(Arc::new(mt5::Ear(move |what: Heard<'_>| {
@@ -449,7 +453,7 @@ impl App {
                     App(inner).on_event(id, event);
                 }
             };
-            Client::open(access, listener).await
+            Client::open(access, self.0.options.keep_depth, listener).await
         };
         let result = timeout(LOGIN_LIMIT, connect).await.unwrap_or(Err(mt5::Error::NoAnswer));
 

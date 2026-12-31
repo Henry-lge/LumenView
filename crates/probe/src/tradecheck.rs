@@ -16,7 +16,7 @@ use lumenview_api::{
     OrderRequest, OrderResult, OrderStatus, PendingOrder, Position, Quote, Side, SymbolInfo,
 };
 use lumenview_core::diagnosis::{past, result_line};
-use lumenview_core::{App, EnvLogin, Error, Options, Phase, Simulator, Timeframe, config_dir};
+use lumenview_core::{App, EnvLogin, Error, KEEP_DEPTH, Options, Phase, Simulator, Timeframe, config_dir};
 use tokio::time::sleep;
 use zeroize::Zeroizing;
 
@@ -122,7 +122,7 @@ impl Second {
     ) -> Result<Self> {
         let follower = Follower::default();
         let raw_depth = Some(follower.sink());
-        let app = App::new(Options { raw_depth, depth_rest: Duration::ZERO, keep_depth: true, ..options })?;
+        let app = App::new(Options { raw_depth, depth_rest: Duration::ZERO, keep_depth: Some(KEEP_DEPTH), ..options })?;
         Ok(Self { app, follower, server: server.into(), number, password, pin })
     }
 }

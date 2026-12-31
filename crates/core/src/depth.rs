@@ -16,9 +16,6 @@ const KEPT: i64 = 3_600_000;
 const MOST_MOMENTS: usize = 2 * 3600;
 /// On each side, the best ones.
 const MOST_LEVELS: usize = 50;
-/// A book that nobody looks at rests for so long if the list has to change
-/// anyway, or if there is no other book that this disturbs.
-const SHORT_REST: Duration = Duration::from_secs(60);
 
 struct Levels {
     bids: Box<[(f64, f64)]>,
@@ -127,18 +124,19 @@ impl Depths {
     }
 
     /// Makes the list for the server. Books that nobody wants any more stay in
-    /// it for a while, so that a look back and forth does not disturb the others.
-    /// Tells when to look again.
+    /// it, so that a look back and forth does not disturb the others. Those that
+    /// rested long enough leave together with the next change, or by themselves
+    /// if there is no other book that this disturbs. Tells when to look again.
     fn choose(&mut self, wanted: &BTreeSet<Arc<str>>, rest: Duration, now: Instant) -> Option<Duration> {
         for name in self.histories.keys().filter(|n| !wanted.contains(*n)) {
             self.resting.entry(name.clone()).or_insert(now);
         }
         let changes = wanted.iter().any(|n| !self.asked.contains(n));
-        let limit = if changes || wanted.is_empty() { rest.min(SHORT_REST) } else { rest };
-        self.resting.retain(|name, since| !wanted.contains(name) && now.duration_since(*since) < limit);
+        let leave = changes || wanted.is_empty() || rest.is_zero();
+        self.resting.retain(|name, since| !wanted.contains(name) && !(leave && now.duration_since(*since) >= rest));
         self.asked = wanted.iter().chain(self.resting.keys()).cloned().collect();
-        let limit = if wanted.is_empty() { limit } else { rest };
-        self.resting.values().map(|since| limit.saturating_sub(now.duration_since(*since))).min()
+        let alone = wanted.is_empty();
+        self.resting.values().filter(|_| alone).map(|since| rest.saturating_sub(now.duration_since(*since))).min()
     }
 
     pub fn release(&mut self, symbols: &BTreeSet<Arc<str>>) {
@@ -240,7 +238,7 @@ impl App {
         let rest = runtime.as_ref().map_or(Duration::ZERO, |_| self.0.options.depth_rest);
         let again = s.depths.choose(&wanted, rest, Instant::now());
         s.depths.timer += 1;
-        if let (Some(runtime), Some(after)) = (runtime, again) {
+        if let (Some(runtime), Some(after)) = (&runtime, again) {
             let (app, id, timer) = (Arc::downgrade(&self.0), s.id, s.depths.timer);
             runtime.spawn(s.cancel.clone().run_until_cancelled_owned(async move {
                 tokio::time::sleep(after).await;
@@ -258,6 +256,18 @@ impl App {
         s.depths.histories.retain(|name, _| wanted.contains(name));
         for name in &wanted {
             s.depths.histories.entry(name.clone()).or_default();
+        }
+        if let (true, Some(runtime), Some(after)) = (changed, runtime, self.0.options.keep_depth) {
+            // Nothing else tells that a whole book did not come in time.
+            let (app, id) = (Arc::downgrade(&self.0), s.id);
+            runtime.spawn(s.cancel.clone().run_until_cancelled_owned(async move {
+                tokio::time::sleep(after + Duration::from_millis(50)).await;
+                let Some(app) = app.upgrade().map(App) else { return };
+                let mut shared = app.shared();
+                if shared.session.as_ref().is_some_and(|s| s.id == id) {
+                    shared.publish_depths();
+                }
+            }));
         }
         if changed {
             // Their prices first: without them nobody has measured order books.
@@ -337,7 +347,7 @@ mod tests {
     #[test]
     fn a_book_rests_before_it_leaves_the_list() {
         let names = |all: &[&str]| all.iter().map(|n| Arc::from(*n)).collect::<BTreeSet<Arc<str>>>();
-        let (rest, start) = (Duration::from_secs(600), Instant::now());
+        let (rest, start) = (Duration::from_secs(60), Instant::now());
         let mut d = Depths::default();
         let mut look = |wanted: &[&str], at: u64| {
             let wanted = names(wanted);
@@ -347,15 +357,18 @@ mod tests {
         };
         assert_eq!(look(&["A", "B"], 0), ("A B".into(), None));
         // Back and forth changes nothing for the server.
-        assert_eq!(look(&["A"], 1), ("A B".into(), Some(600)));
+        assert_eq!(look(&["A"], 1), ("A B".into(), None));
         assert_eq!(look(&["A", "B"], 2), ("A B".into(), None));
-        assert_eq!(look(&["A"], 3), ("A B".into(), Some(600)));
+        assert_eq!(look(&["A"], 3), ("A B".into(), None));
         // With another one the list changes anyway, but B may come back soon.
-        assert_eq!(look(&["A", "C"], 10), ("A B C".into(), Some(593)));
-        assert_eq!(look(&["A", "D"], 70), ("A C D".into(), Some(600)));
-        assert_eq!(look(&["A", "D"], 671), ("A D".into(), None));
+        assert_eq!(look(&["A", "C"], 10), ("A B C".into(), None));
+        assert_eq!(look(&["A", "D"], 70), ("A C D".into(), None));
+        // However long C rests, it does not leave by itself.
+        assert_eq!(look(&["A", "D"], 671), ("A C D".into(), None));
+        assert_eq!(look(&["A", "E"], 672), ("A D E".into(), None));
         // Nobody is disturbed if all end.
-        assert_eq!(look(&[], 700), ("A D".into(), Some(60)));
+        assert_eq!(look(&[], 700), ("A D E".into(), Some(32)));
+        assert_eq!(look(&[], 732), ("A E".into(), Some(28)));
         assert_eq!(look(&[], 760), (String::new(), None));
     }
 
