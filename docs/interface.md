@@ -287,10 +287,11 @@ DepthMoment: { "at", "time", "known", "bids", "asks" }
 - `time` is the server's clock. `receivedAt` and `at` are UTC by the clock of this computer. All are Unix milliseconds.
 - `corrected`: how often a whole book was different from what the changes had led to.
 - The core subscribes to what all connections and the AI want together. When that set changes, the symbols that stay are
-  `unknown` until their next whole book. As long as somebody else still watches the same, nothing changes, and a symbol
-  that nobody watches any more only leaves together with the next change.
-- With `Options::keep_depth` (off) the symbols that stay are `live` meanwhile, for 40 seconds at most without a whole
-  book. If a whole book then turns out to be different, the option has no effect until the next login.
+  shown on, for 40 seconds at most without a whole book. If a whole book then turns out to be different, the server left
+  something out, and until the next login they are `unknown` after every change until their next whole book. As long as
+  somebody else still watches the same, nothing changes, and a symbol that nobody watches any more only leaves together
+  with the next change.
+- `Options::keep_depth` is that limit. Without it, every change makes all books `unknown`.
 - History: every entry holds until the next one, and the same book does not come twice. `known: false` is a gap, and its
   `time` is derived from `at`. There is at most one hour, the last certain book of every second and the best 50 levels
   on each side, only in memory and only as long as somebody watches the symbol. To read on, pass your last `at` as
@@ -339,10 +340,13 @@ Measured on 2026-12-30 at a broker's demo server with EURUSD for four minutes. T
   not sent again before the next login. Otherwise every new connection could break of it, too.
 - A second command 22 with one more or one less symbol: in 4 of 4 rounds the changes of the symbol that stayed went on
   without a gap, and its next whole book was the same as what they had led to.
-- The same again on 2026-12-31 with the same broker: 3 of 4 rounds without a gap. In the other one the book
-  became uncertain after the list had changed, so two whole books in a row had nothing certain to be compared with. The
-  reason is not known. So `Options::keep_depth` stays off. One more round with it switched on showed the book all the
-  time, and nothing was corrected.
+- The same again on 2026-12-31 with the same broker: 3 of 4 rounds without a gap, and one more without a gap with
+  `Options::keep_depth` on. A longer recording (`mt5probe measure EURUSD --change-list GBPUSD`, 14 minutes, 66 changes of
+  the list) had no gap, and all 27 whole books fit exactly.
+- The recording shows the likely reason of the gap: 2 of 2062 changes had kind 0 instead of 2, one of them before the
+  list changed at all. Exactly these two had 0 milliseconds in their time. Added like any other change they fit. So the
+  kind seems to be two bits, 1 for a whole book and 2 for a time with milliseconds. The connection does not know kind 0
+  yet and takes the book for unknown until the next whole one, about every 1000 changes.
 - Not measured: the unit of the sizes, other symbols and brokers, an empty command 22, and what comes after an
   interruption.
 

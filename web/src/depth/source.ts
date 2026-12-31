@@ -92,7 +92,7 @@ export class DepthSource {
   /** Those in use first, of these the ones the user works with, then whoever came first. */
   private arrange() {
     const rank = (e: Entry) => (e.users === 0 ? 0 : e.first > 0 ? 2 : 1)
-    // Every other list makes all books uncertain for up to half a minute. So
+    // Another list can make all books uncertain for up to half a minute. So
     // whoever nobody looks at any more leaves together with the next change.
     if ([...this.entries].some(([symbol, e]) => e.users > 0 && !this.sent.includes(symbol))) {
       for (const [symbol, e] of this.entries) if (e.users === 0) this.drop(symbol, e)

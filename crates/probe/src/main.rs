@@ -58,6 +58,8 @@ Options:
   --candle                      livecheck: also compare a candle for two minutes
   --records                     livecheck: only clock and records
   --minutes <n>                 follow: how long, otherwise 10. With 0 it reads only once. measure: 2 to 15
+  --change-list <symbol>        measure: after a third of the time, add this symbol to the market depth
+                                and take it out again, over and over
   --raw <file>                  follow, measure: also write the raw data to this new file,
                                 trade-check: the log, otherwise broker-test.txt
 
@@ -77,6 +79,7 @@ pub struct Flags {
     records: bool,
     confirmed: bool,
     minutes: u64,
+    change_list: Option<String>,
     raw: Option<std::path::PathBuf>,
 }
 
@@ -93,6 +96,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<(String, 
         records: false,
         confirmed: false,
         minutes: 10,
+        change_list: None,
         raw: None,
     };
     let mut args = lexopt::Parser::from_args(args);
@@ -108,6 +112,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<(String, 
             Long("candle") => f.candle = true,
             Long("records") => f.records = true,
             Long("minutes") => f.minutes = args.value()?.parse()?,
+            Long("change-list") => f.change_list = Some(args.value()?.string()?),
             Long("raw") => f.raw = Some(args.value()?.into()),
             Long("confirm-demo-order") => f.confirmed = true,
             Long("help") | Short('h') => return Ok(("help".into(), f)),

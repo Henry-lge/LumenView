@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use lumenview_api::{Core, Depth, DepthState, ErrorCode};
 use lumenview_core::Timeframe;
-use lumenview_core::{App, Error, KEEP_DEPTH, Options, Phase, Simulator, Stream};
+use lumenview_core::{App, Error, Options, Phase, Simulator, Stream};
 use mt5_sim::{Config, DepthList, DepthMode, Server};
 
 const SERVER: &str = "Simulation-Demo";
@@ -30,7 +30,10 @@ async fn setup_with(risk: Duration, depth_rest: Duration, config: Config) -> (Ap
     let tick_every = Duration::from_millis(50);
     let sim = Server::start(Config { tick_every, ..config }).await.unwrap();
     let simulator = Some(Simulator { server: SERVER.into(), address: sim.addr() });
-    let app = App::new(Options { simulator, depth_risk: Some(risk), depth_rest, ..Options::default() }).unwrap();
+    // Without it every new list shows in the books that stay.
+    let keep_depth = None;
+    let options = Options { simulator, depth_risk: Some(risk), depth_rest, keep_depth, ..Options::default() };
+    let app = App::new(options).unwrap();
     let account = login(&app).await;
     (app, sim, account)
 }
@@ -226,7 +229,7 @@ async fn a_whole_book_that_nobody_can_read_leaves_it_unknown() {
     assert!(took > Duration::from_millis(1200) && took < every * 3 / 2, "{took:?}");
 }
 
-/// Off by default, see [`Options::keep_depth`].
+/// See [`Options::keep_depth`].
 #[tokio::test]
 async fn with_the_option_a_book_is_shown_on_while_the_list_changes() {
     for (list, right) in [(DepthList::GoesOn, true), (DepthList::Loses, false)] {
@@ -239,7 +242,7 @@ async fn with_the_option_a_book_is_shown_on_while_the_list_changes() {
         let sim = Server::start(config).await.unwrap();
         sim.set_price("EURUSD", 1.1, 1.1001);
         let simulator = Some(Simulator { server: SERVER.into(), address: sim.addr() });
-        let app = App::new(Options { simulator, keep_depth: Some(KEEP_DEPTH), ..Options::default() }).unwrap();
+        let app = App::new(Options { simulator, ..Options::default() }).unwrap();
         let a = login(&app).await;
         let _one = app.watch_depth(&a, &names(&["EURUSD"])).await.unwrap();
         let look = async || app.depth(&a, "EURUSD").await.unwrap();

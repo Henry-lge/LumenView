@@ -22,13 +22,16 @@ use lv_mt5::wire::{
 };
 use lv_mt5::{DepthState, Event, Observer, Terminal};
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::{Flags, Result, clock, login, now};
 
 /// The order book is asked for only after ordinary quotes had their time.
 const BEFORE_DEPTH: Duration = Duration::from_secs(60);
 const LONGEST: u64 = 15;
+/// A second symbol comes this often into the list of order books, and stays for so long.
+const LIST_EVERY: Duration = Duration::from_secs(17);
+const LIST_STAYS: Duration = Duration::from_secs(3);
 const MOST_SYMBOLS: usize = 2;
 /// Of the raw file, in bytes of messages.
 const MOST_RAW: usize = 64 << 20;
@@ -42,6 +45,8 @@ struct Heap {
     quotes: Vec<Vec<u8>>,
     /// Command, code, body, and seconds since the begin.
     depth: Vec<(u16, u8, Vec<u8>, f64)>,
+    /// When the list of order books changed, in seconds since the begin.
+    lists: Vec<f64>,
     raw: Option<File>,
     written: usize,
 }
@@ -84,6 +89,10 @@ impl Observer for Tap {
     }
 }
 
+/// Also a change of a book, but with 0 milliseconds in its time. The kind seems
+/// to be made of two bits: 1 for a whole book, 2 for a time with milliseconds.
+pub(crate) const STATE_CHANGE_ON_THE_SECOND: u32 = 0;
+
 /// Puts an order book together from its records, in raw numbers.
 #[derive(Default)]
 pub(crate) struct Book {
@@ -109,7 +118,7 @@ impl Book {
                 self.levels.clear();
                 self.add(r) && self.levels.values().all(|amount| *amount > 0)
             }
-            STATE_CHANGE => before.is_some() && self.add(r),
+            STATE_CHANGE | STATE_CHANGE_ON_THE_SECOND => before.is_some() && self.add(r),
             _ => false,
         };
         let differs = before.is_some_and(|before| before != self.levels);
@@ -149,6 +158,7 @@ fn kind(r: &DepthRecord) -> String {
     match r.state {
         STATE_FIRST => "Whole".into(),
         STATE_CHANGE => "Change".into(),
+        STATE_CHANGE_ON_THE_SECOND => "Change on the second".into(),
         STATE_CHECK => "Check".into(),
         other => format!("Kind {other}"),
     }
@@ -179,14 +189,45 @@ pub async fn run(flags: &Flags, env: EnvLogin) -> Result {
         }
     };
     let client = login::connect_with(flags, env, events, Some(tap)).await?;
-    let result = look(&client, &names, &heap, Duration::from_secs(60 * flags.minutes), down).await;
+    let other = flags.change_list.as_deref().map(|name| Other { name, start, every: LIST_EVERY, stays: LIST_STAYS });
+    let result = look(&client, &names, other, &heap, Duration::from_secs(60 * flags.minutes), down).await;
     client.close();
     result
+}
+
+/// A second symbol that comes into the list of order books and leaves again.
+struct Other<'a> {
+    name: &'a str,
+    start: Instant,
+    every: Duration,
+    stays: Duration,
+}
+
+impl Other<'_> {
+    /// Does not end by itself.
+    async fn come_and_go(&self, client: &Terminal, names: &[String], heap: &Mutex<Heap>) {
+        let follow = |names: Vec<&str>| {
+            let at = self.start.elapsed().as_secs_f64();
+            let mut heap = heap.lock().unwrap();
+            heap.keep(at, "list", command::SUBSCRIBE_DEPTH, &[names.len() as u8]);
+            heap.lists.push(at);
+            drop(heap);
+            client.follow_depth(names);
+        };
+        let own = || names.iter().map(String::as_str);
+        loop {
+            follow(own().chain([self.name]).collect());
+            sleep(self.stays).await;
+            follow(own().collect());
+            sleep(self.every.saturating_sub(self.stays)).await;
+        }
+    }
 }
 
 async fn look(
     client: &Terminal,
     names: &[String],
+    other: Option<Other<'_>>,
     heap: &Mutex<Heap>,
     length: Duration,
     mut down: watch::Receiver<bool>,
@@ -204,6 +245,12 @@ async fn look(
     let mut own = Vec::new();
     for name in names {
         own.push(client.instrument(name).ok_or_else(|| format!("{name} does not exist here"))?);
+    }
+
+    if let Some(o) = &other
+        && (names.iter().any(|n| n == o.name) || client.instrument(o.name).is_none())
+    {
+        return Err(format!("{} does not exist here or is measured already", o.name).into());
     }
 
     println!("\nCandles M1, bytes 44 to 47");
@@ -232,7 +279,17 @@ async fn look(
     // Sent once and never again: after a break the program must not provoke
     // the next one, so it ends here and the client is told to forget it.
     client.follow_depth(names);
-    let broke = timeout(length - first, down.wait_for(|d| *d)).await.is_ok();
+    let rest = length - first;
+    // Without a change first, to have something to compare with.
+    let calm = if other.is_some() { rest / 3 } else { rest };
+    let mut broke = timeout(calm, down.wait_for(|d| *d)).await.is_ok();
+    if let (Some(other), false) = (&other, broke) {
+        println!("From now on {} comes into the list and leaves it again", other.name);
+        broke = tokio::select! {
+            r = timeout(rest - calm, down.wait_for(|d| *d)) => r.is_ok(),
+            () = other.come_and_go(client, names, heap) => false,
+        };
+    }
     if broke {
         client.follow_depth([""; 0]);
         println!("ATTENTION: the connection broke after command 22. The measurement ends here.");
@@ -252,7 +309,8 @@ async fn look(
         println!("  {}: {}", s.name, quotes(&heap.quotes, s));
     }
     println!("\nMarket depth, commands 22 and 23: {} messages", heap.depth.len());
-    depth(&heap.depth, &own).iter().for_each(|l| println!("  {l}"));
+    depth(&heap.depth, &heap.lists, &own).iter().for_each(|l| println!("  {l}"));
+    println!("The list changed {} times", heap.lists.len());
     println!("\n[ok] only read, no order sent. Still connected: {}", client.online());
     Ok(())
 }
@@ -341,7 +399,7 @@ fn quotes(messages: &[Vec<u8>], s: &Instrument) -> String {
 }
 
 /// What came about the order books. Everything readable is put together, as the program does it.
-fn depth(all: &[(u16, u8, Vec<u8>, f64)], own: &[Instrument]) -> Vec<String> {
+fn depth(all: &[(u16, u8, Vec<u8>, f64)], lists: &[f64], own: &[Instrument]) -> Vec<String> {
     if all.is_empty() {
         return vec![
             "No answer. Either the broker has no market depth for these symbols, or it understands the request \
@@ -355,16 +413,25 @@ fn depth(all: &[(u16, u8, Vec<u8>, f64)], own: &[Instrument]) -> Vec<String> {
     let fits = told.iter().filter(|t| t.1.is_some()).count();
     out.push(format!("{fits} of {} messages with command 23 have the known layout", told.len()));
     for s in own {
-        let (mut book, mut kinds, mut lost) = (Book::default(), Vec::new(), 0);
-        for (_, records) in &told {
+        let (mut book, mut kinds, mut lost, mut odd) = (Book::default(), Vec::new(), 0, Vec::new());
+        for ((_, _, _, at), records) in &told {
             let Some(records) = records else {
                 book.doubt();
                 continue;
             };
             for r in records.iter().filter(|r| r.symbol == s.number) {
-                let was = book.state();
+                let (was, corrected) = (book.state(), book.corrected);
                 book.apply(r);
-                lost += usize::from(was == DepthState::Live && book.state() != DepthState::Live);
+                let unfit = was == DepthState::Live && book.state() != DepthState::Live;
+                lost += usize::from(unfit);
+                if unfit || book.corrected > corrected {
+                    let what = if unfit { "did not fit" } else { "was different" };
+                    let since = lists.iter().rfind(|l| *l <= at).map(|l| at - l);
+                    let since = since.map_or("before any change of the list".into(), |s| {
+                        format!("{s:.3} s after a change of the list")
+                    });
+                    odd.push(format!("  {} at {at:.3} s {what}, {since}", kind(r)));
+                }
                 kinds.push(kind(r));
             }
         }
@@ -375,6 +442,7 @@ fn depth(all: &[(u16, u8, Vec<u8>, f64)], own: &[Instrument]) -> Vec<String> {
             book.corrected,
             book.state()
         ));
+        out.append(&mut odd);
         out.push(format!("  latest bid {:?}, ask {:?}", book.best(SIDE_BID), book.best(SIDE_ASK)));
     }
     if let Some(((_, _, body, at), _)) = told.iter().find(|t| t.1.is_none()) {
@@ -396,8 +464,12 @@ mod tests {
             let sim = Server::start(SimConfig { account_kind, ..SimConfig::demo(1000, "simulation") }).await.unwrap();
             let client = crate::simulated(&sim).await;
             let (_lost, down) = watch::channel(false);
-            let result = look(&client, &["EURUSD".into()], &Mutex::default(), Duration::from_millis(400), down).await;
+            let heap = Mutex::default();
+            let (every, stays) = (Duration::from_millis(60), Duration::from_millis(20));
+            let other = Some(Other { name: "GBPUSD", start: Instant::now(), every, stays });
+            let result = look(&client, &["EURUSD".into()], other, &heap, Duration::from_millis(400), down).await;
             assert_eq!(result.is_ok(), ok, "{result:?}");
+            assert_eq!(heap.lock().unwrap().lists.len() > 1, ok);
             assert!(sim.trades().is_empty());
         }
     }
@@ -421,7 +493,7 @@ mod tests {
         };
         let said = |bodies: &[Vec<u8>]| {
             let all: Vec<_> = bodies.iter().map(|b| (command::DEPTH, 0, b.clone(), 61.0)).collect();
-            depth(&all, &[symbol(5)])
+            depth(&all, &[60.5], &[symbol(5)])
         };
         let tell = |kind, levels: &[Level]| depth_message(&[depth_record(5, 7, kind, levels)]);
         let whole = tell(DepthKind::Whole, &[(Side::Buy, 99, 3), (Side::Sell, 101, 2)]);
@@ -433,11 +505,15 @@ mod tests {
             "{out:?}"
         );
         assert_eq!((out[3].as_str(), out.len()), ("  latest bid [(99, 4)], ask [(101, 2)]", 4));
+        // A level that was never told is a gap, and it is said when.
+        let gone = tell(DepthKind::Change, &[(Side::Buy, 98, 0)]);
+        let out = said(&[whole.clone(), gone]);
+        assert_eq!(out[3], "  Change at 61.000 s did not fit, 0.500 s after a change of the list");
         // What cannot be read is shown, not guessed.
         let out = said(&[whole, vec![1; 30], change]);
         assert!(out[1].starts_with("2 of 3") && out[2].ends_with("Unknown at the end"), "{out:?}");
         assert!(out.last().unwrap().contains("61.0 s"), "{out:?}");
-        assert!(depth(&[], &[symbol(5)])[0].starts_with("No answer"));
+        assert!(depth(&[], &[], &[symbol(5)])[0].starts_with("No answer"));
     }
 
     #[test]
