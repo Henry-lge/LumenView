@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use lumenview_api::{Core, Depth, DepthState, ErrorCode};
 use lumenview_core::Timeframe;
-use lumenview_core::{App, Error, Options, Phase, Simulator, Stream};
+use lumenview_core::{App, Error, KEEP_DEPTH, Options, Phase, Simulator, Stream};
 use mt5_sim::{Config, DepthList, DepthMode, Server};
 
 const SERVER: &str = "Simulation-Demo";
@@ -239,7 +239,7 @@ async fn with_the_option_a_book_is_shown_on_while_the_list_changes() {
         let sim = Server::start(config).await.unwrap();
         sim.set_price("EURUSD", 1.1, 1.1001);
         let simulator = Some(Simulator { server: SERVER.into(), address: sim.addr() });
-        let app = App::new(Options { simulator, keep_depth: true, ..Options::default() }).unwrap();
+        let app = App::new(Options { simulator, keep_depth: Some(KEEP_DEPTH), ..Options::default() }).unwrap();
         let a = login(&app).await;
         let _one = app.watch_depth(&a, &names(&["EURUSD"])).await.unwrap();
         let look = async || app.depth(&a, "EURUSD").await.unwrap();
@@ -254,5 +254,63 @@ async fn with_the_option_a_book_is_shown_on_while_the_list_changes() {
         assert_eq!(sim.depth_asked().len(), 2);
         // What was left out is only found with the next whole book.
         assert_eq!(always && look().await.corrected == 0, right, "{list:?}");
+        // From then on no book of such a server is shown without a whole one.
+        let _three = app.watch_depth(&a, &names(&["USDJPY"])).await.unwrap();
+        assert_eq!(look().await.state == DepthState::Live, right, "{list:?}");
+        until("the next whole book", async || look().await.state == DepthState::Live).await;
     }
+}
+
+/// The server goes on, but whole books come too rarely.
+#[tokio::test]
+async fn without_a_whole_book_it_is_shown_for_a_while_only() {
+    let config = Config {
+        depth_check: Duration::from_secs(3),
+        depth_list: DepthList::GoesOn,
+        tick_every: Duration::from_millis(50),
+        ..Config::demo(1000, "simulation")
+    };
+    let sim = Server::start(config).await.unwrap();
+    let simulator = Some(Simulator { server: SERVER.into(), address: sim.addr() });
+    let keep_depth = Some(Duration::from_millis(600));
+    let app = App::new(Options { simulator, keep_depth, ..Options::default() }).unwrap();
+    let a = login(&app).await;
+    let stream = app.open_stream();
+    stream.show_depth(&names(&["EURUSD"]));
+    hears(&stream, &["EURUSD"], "EURUSD", DepthState::Live).await;
+    let _two = app.watch_depth(&a, &names(&["GBPUSD"])).await.unwrap();
+    let start = Instant::now();
+    assert_eq!(app.depth(&a, "EURUSD").await.unwrap().state, DepthState::Live);
+    let d = hears(&stream, &["EURUSD"], "EURUSD", DepthState::Unknown).await;
+    assert!(start.elapsed() >= Duration::from_millis(500) && d.bids.is_empty() && d.time.is_none(), "{d:?}");
+    hears(&stream, &["EURUSD"], "EURUSD", DepthState::Live).await;
+    let past = app.depth_history(&a, "EURUSD", 0).await.unwrap().moments;
+    assert_eq!(past.iter().filter(|m| !m.known).count(), 1, "{past:?}");
+}
+
+/// Taking a book out of the list would make the others unknown, without anybody
+/// having done anything.
+#[tokio::test]
+async fn a_book_that_rests_does_not_leave_by_itself() {
+    let config = Config {
+        depth_check: Duration::from_secs(2),
+        depth_list: DepthList::GoesOn,
+        ..Config::demo(1000, "simulation")
+    };
+    let (app, sim, a) = setup_with(Duration::from_secs(35), Duration::from_millis(300), config).await;
+    let _one = app.watch_depth(&a, &names(&["EURUSD"])).await.unwrap();
+    let two = app.watch_depth(&a, &names(&["GBPUSD"])).await.unwrap();
+    let live = async || app.depth(&a, "EURUSD").await.unwrap().state == DepthState::Live;
+    until("the book", live).await;
+    let lists = sim.depth_asked().len();
+    drop(two);
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1500) {
+        assert!(live().await);
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(sim.depth_asked().len(), lists);
+    let _three = app.watch_depth(&a, &names(&["USDJPY"])).await.unwrap();
+    until("the next list", async || sim.depth_asked().len() > lists).await;
+    assert_eq!(sim.depth_asked().last().unwrap(), &[sim.symbol_id("EURUSD"), sim.symbol_id("USDJPY")]);
 }

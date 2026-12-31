@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lv_mt5::model::{Instrument, NewOrder, Outcome};
 use lv_mt5::{Listener, Observer, Terminal};
@@ -33,11 +33,19 @@ pub struct Symbol {
     pub description: Arc<str>,
     pub path: Arc<str>,
     pub digits: u32,
+    /// Valid for the current login only.
+    number: u32,
 }
 
 impl From<Instrument> for Symbol {
     fn from(i: Instrument) -> Self {
-        Self { name: i.name.into(), description: i.description.into(), path: i.path.into(), digits: i.digits }
+        Self {
+            name: i.name.into(),
+            description: i.description.into(),
+            path: i.path.into(),
+            digits: i.digits,
+            number: i.number,
+        }
     }
 }
 
@@ -182,8 +190,73 @@ struct Symbols {
     by_name: HashMap<Arc<str>, usize>,
 }
 
+/// Whether order books that stayed in a new list can still be shown.
+#[derive(Default)]
+struct Kept {
+    /// How long they are shown without a whole book. `None`: the client begins
+    /// every book anew, so nothing has to be decided here.
+    limit: Option<Duration>,
+    /// When the list changed last.
+    changed: Option<Instant>,
+    /// When a whole book came last, by the number of the symbol.
+    wholes: HashMap<u32, Instant>,
+    /// A whole book was not what was shown until then. This server leaves
+    /// something out, so from then on nothing is shown without a whole book.
+    wrong: bool,
+}
+
+impl Kept {
+    fn hear(&mut self, body: &[u8], now: Instant) {
+        let whole = |r: &wire::DepthRecord| matches!(r.state, wire::STATE_FIRST | wire::STATE_CHECK);
+        // What cannot be read makes all books unknown, which the client does.
+        for r in wire::DepthRecord::read_all(body).unwrap_or_default().iter().filter(|r| whole(r)) {
+            self.wholes.insert(r.symbol, now);
+        }
+    }
+
+    /// `corrected`: how often a whole book was another one than expected.
+    fn holds(&mut self, number: u32, corrected: u64, now: Instant) -> bool {
+        self.wrong |= corrected > 0;
+        let (Some(limit), Some(changed)) = (self.limit, self.changed) else { return true };
+        let whole = self.wholes.get(&number).is_some_and(|at| *at >= changed);
+        whole || !self.wrong && now.duration_since(changed) < limit
+    }
+}
+
+/// Hears of whole order books, and passes everything on.
+struct Wholes {
+    kept: Arc<Mutex<Kept>>,
+    next: Option<Arc<dyn Observer>>,
+}
+
+impl Observer for Wholes {
+    fn unrequested(&self, command: u16, code: u8, body: &[u8]) {
+        if command == wire::command::DEPTH {
+            self.kept.lock().unwrap().hear(body, Instant::now());
+        }
+        self.next.iter().for_each(|o| o.unrequested(command, code, body));
+    }
+
+    fn login_answer(&self, command: u16, code: u8) {
+        self.next.iter().for_each(|o| o.login_answer(command, code));
+    }
+
+    fn unusual_code(&self, command: u16, code: u8) {
+        self.next.iter().for_each(|o| o.unusual_code(command, code));
+    }
+
+    fn first_list(&self, body: &[u8]) {
+        self.next.iter().for_each(|o| o.first_list(body));
+    }
+
+    fn not_certain(&self, reason: &str) {
+        self.next.iter().for_each(|o| o.not_certain(reason));
+    }
+}
+
 struct Local {
     listener: Arc<dyn Fn(Event) + Send + Sync>,
+    kept: Arc<Mutex<Kept>>,
     /// Read again after every login.
     symbols: Mutex<Option<Arc<Symbols>>>,
 }
@@ -196,9 +269,19 @@ pub struct Client {
 }
 
 impl Client {
-    /// Logs in with a single attempt. The listener must not block.
-    pub async fn open(access: Access, listener: impl Fn(Event) + Send + Sync + 'static) -> Result<Self> {
-        let local = Arc::new(Local { listener: Arc::new(listener), symbols: Mutex::default() });
+    /// Logs in with a single attempt. The listener must not block. `keep_depth`:
+    /// how long order books that stay in a new list are shown without a whole one.
+    pub async fn open(
+        mut access: Access,
+        keep_depth: Option<Duration>,
+        listener: impl Fn(Event) + Send + Sync + 'static,
+    ) -> Result<Self> {
+        let kept = Arc::new(Mutex::new(Kept { limit: keep_depth, ..Kept::default() }));
+        access.keep_depth = keep_depth.is_some();
+        if access.keep_depth {
+            access.observer = Some(Arc::new(Wholes { kept: kept.clone(), next: access.observer.take() }));
+        }
+        let local = Arc::new(Local { listener: Arc::new(listener), kept, symbols: Mutex::default() });
         let for_events = local.clone();
         let events: Listener = Arc::new(move |event| for_events.heard(event));
         Ok(Self { terminal: Terminal::open(access, events).await?, local })
@@ -311,6 +394,7 @@ impl Client {
     }
 
     pub fn watch_depth(&self, names: &BTreeSet<Arc<str>>) {
+        self.local.kept.lock().unwrap().changed = Some(Instant::now());
         self.terminal.follow_depth(names.iter().map(|n| &**n));
     }
 
@@ -319,7 +403,16 @@ impl Client {
         let levels = |all: Vec<lv_mt5::Level>| {
             all.into_iter().map(|l| (l.price, l.amount as f64 / wire::UNITS_PER_LOT)).collect()
         };
-        self.terminal.depth(symbol).map(|d| Depth {
+        let mut d = self.terminal.depth(symbol)?;
+        if d.state == DepthState::Live {
+            let number = self.symbol(symbol)?.number;
+            if !self.local.kept.lock().unwrap().holds(number, d.corrected, Instant::now()) {
+                d.state = DepthState::Unknown;
+                d.bids.clear();
+                d.asks.clear();
+            }
+        }
+        Some(Depth {
             symbol: d.symbol,
             // Without its times a book cannot be shown as a current one.
             state: match d.state {
@@ -397,6 +490,33 @@ impl Local {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_book_that_stayed_needs_a_whole_one_in_time() {
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let record =
+            |symbol, state| wire::DepthRecord { symbol, time: 5, milliseconds: 0, state, flags: 0, levels: vec![] };
+        let hear = |kept: &mut Kept, symbol, state, s| {
+            kept.hear(&wire::DepthRecord::write_all(&[record(symbol, state)]), at(s));
+        };
+        let mut kept = Kept { limit: Some(Duration::from_secs(40)), ..Kept::default() };
+        hear(&mut kept, 1, wire::STATE_FIRST, 0);
+        kept.changed = Some(at(10));
+        assert!(kept.holds(1, 0, at(49)) && !kept.holds(1, 0, at(50)));
+        // A change proves nothing, and neither does the book of another symbol.
+        hear(&mut kept, 1, wire::STATE_CHANGE, 20);
+        hear(&mut kept, 2, wire::STATE_CHECK, 20);
+        assert!(!kept.holds(1, 0, at(50)) && kept.holds(2, 0, at(50)));
+        hear(&mut kept, 1, wire::STATE_CHECK, 51);
+        assert!(kept.holds(1, 0, at(500)));
+        // One that was wrong ends it for all, until each has a whole one again.
+        assert!(kept.holds(1, 1, at(500)));
+        kept.changed = Some(at(600));
+        assert!(!kept.holds(1, 0, at(601)) && !kept.holds(2, 0, at(601)));
+        hear(&mut kept, 2, wire::STATE_FIRST, 602);
+        assert!(!kept.holds(1, 0, at(603)) && kept.holds(2, 0, at(603)));
+    }
 
     #[test]
     fn only_clear_codes_tell_the_outcome() {
