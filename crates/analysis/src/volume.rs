@@ -21,7 +21,7 @@ pub fn ratios(c: &[Candle]) -> Vec<Option<f64>> {
         let seen = before.entry(k.time.rem_euclid(DAY)).or_default();
         let last = &seen[seen.len().saturating_sub(DAYS)..];
         let usual = last.iter().sum::<f64>() / last.len().max(1) as f64;
-        out.push((last.len() >= FEWEST_DAYS && usual > 0.0).then(|| k.tick_volume as f64 / usual));
+        out.push((last.len() >= FEWEST_DAYS && usual > 0.0).then_some(k.tick_volume as f64 / usual));
         seen.push(k.tick_volume as f64);
     }
     out

@@ -175,7 +175,7 @@ fn asia_sweeps(c: &[Candle], levels: &[Named], within: usize) -> Vec<AsiaSweeps>
                 let (at, back) = passed(c, l, high, within)?;
                 // The next day has an Asian session of its own.
                 let same = at.div_euclid(DAY) == l.since.div_euclid(DAY);
-                (back && same).then(|| (at.rem_euclid(DAY) / HOUR) as usize)
+                (back && same).then_some((at.rem_euclid(DAY) / HOUR) as usize)
             };
             let (a, b) = (hit(true), hit(false));
             a.into_iter().chain(b.filter(|_| a != b)).for_each(|h| hours[h] += 1);
