@@ -780,8 +780,7 @@ pub fn access(broker: &Broker, password: &str) -> Access {
     let place = Place::Fixed(Address::parse("192.0.2.1").unwrap());
     let password = Zeroizing::new(password.to_string());
     let decide = Arc::new(|_: &lv_mt5::CertificateFacts| true);
-    let mut access = Access::new(SERVER, ACCOUNT, password, place, decide);
-    access.connection_key = connection_key();
+    let mut access = Access::new(SERVER, ACCOUNT, password, place, connection_key(), decide);
     access.dialer = Some(Arc::new(broker.clone()));
     access
 }

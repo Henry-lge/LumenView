@@ -61,9 +61,15 @@ fn seals_heartbeat_and_key_exchange() {
         heartbeat.seal(&counting_key()),
         hex("1000000001000000919fa9ac4482665a34b432648eefcb6e")
     );
-    let question = key_question();
-    assert_eq!((question.command, question.body.len()), (0, 64));
-    assert_eq!(question.seal(&counting_key()).len(), 88);
+    // Made with another tool.
+    let mut question = key_question();
+    question.salt = [0x11, 0x22];
+    let want = concat!(
+        "50000000010000006a9b5c69b18f2339d0b05b90a1e299d87c744a1805d64ae0390c59b91499ac00",
+        "14e78b3c91b8482ffcedee3b123d87efdf938ab96fe61c1920a7b3a61eb7efe967e60e8c4c1acfa1",
+        "564b913d1ab84047",
+    );
+    assert_eq!(question.seal(&counting_key()), hex(want));
 }
 
 #[test]

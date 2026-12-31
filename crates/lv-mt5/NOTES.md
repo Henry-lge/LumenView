@@ -6,8 +6,8 @@ description left open.
 
 ## Keys
 The key of the first exchange, the key of the directory and the identifier for
-the directory have defaults, all in `src/defaults.rs`. `Access::connection_key`
-and `DirectoryIdentity` replace them. The test servers use invented ones.
+the directory are not in this crate. The caller has to pass them, see
+`Access::connection_key` and `DirectoryIdentity`. The tests use invented ones.
 
 ## Decisions
 - **Logins without an answer.** `Terminal::open` logs in once and reports

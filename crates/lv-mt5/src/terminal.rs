@@ -81,7 +81,7 @@ pub struct Access {
 }
 
 impl Access {
-    /// Access with the usual key, public authorities, 15 s for each address, 30 s
+    /// Access with public authorities, 15 s for each address, 30 s
     /// for [`Self::longest_pause`], 35 s for [`Self::depth_blame`], without
     /// [`Self::keep_depth`] and without an observer.
     pub fn new(
@@ -89,6 +89,7 @@ impl Access {
         account: u64,
         password: Zeroizing<String>,
         place: Place,
+        connection_key: Key,
         certificate: CertificateDecision,
     ) -> Self {
         Self {
@@ -96,7 +97,7 @@ impl Access {
             account,
             password,
             place,
-            connection_key: crate::defaults::CONNECTION_KEY,
+            connection_key,
             certificate,
             roots: Roots::Public,
             connect_limit: Duration::from_secs(15),
